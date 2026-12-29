@@ -1,0 +1,17 @@
+You will read the transcript of a video. Each sentence has a number [n].
+
+<transcript>
+{transcript}
+</transcript>
+
+Task: split the transcript above into ordered chapters by topic.
+
+Rules:
+- Write chapter titles in the language of the transcript, using at most 8 words each.
+- Every chapter has at least 5 sentences.
+- "start" is the number [n] of the sentence where the chapter begins.
+- The first chapter starts at 0.
+- Answer with JSON only, no markdown, no explanation.
+
+Exact output format:
+{"chapters": [{"title": "<short_title>", "start": <n>}]}

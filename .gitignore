@@ -1,0 +1,27 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+
+# Kotlin compiler cache
+.kotlin/
+
+# IDE state that changes with the device you run on
+/.idea/deploymentTargetSelector.xml
+
+# Signing keys and secrets: never commit these
+*.jks
+*.keystore
+.env
+
+# Build outputs and downloaded models
+*.apk
+*.aab
+*.gguf

@@ -1,0 +1,150 @@
+package com.example.playmark
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import java.io.File
+import java.util.UUID
+import java.time.LocalDateTime
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Generate fresh chapters and ideas when needed, then match references and build notes.
+ * The notes are written to the internal library, and a report is returned (or the
+ * reason it could not run). Every run fetches fresh captions.
+ *
+ * It takes minutes, so it runs in the background. `onProgress` is told in words what is happening.
+ */
+suspend fun makeNotes(
+    context: Context,
+    apiKey: String,
+    videoUrl: String,
+    model: EmbeddingModel,
+    modelFile: File,
+    library: NoteLibrary,
+    onSaved: () -> Unit,
+    onProgress: (String) -> Unit,
+): String {
+    return withContext(Dispatchers.IO) {
+        try {
+            val videoId = extractVideoId(videoUrl) ?: return@withContext "That is not a YouTube link."
+
+            val watch = Stopwatch()
+            val prefs = Setup(context).prefs
+            val forceGemini = prefs.getBoolean("forceGeminiChapters", false)
+            var language = ""
+            var markers = emptyList<VideoMarker>()
+            var title = ""
+            onProgress("Getting the transcript…")
+            val captions = fetchCaptionsWithInfo(videoUrl, "en") { name, chapters, tag ->
+                language = tag
+                title = name
+                markers = chapters
+            }
+            val sentences = parseCaptions(captions)
+            if (sentences.isEmpty()) throw CaptionsException("The captions of this video are empty.")
+            watch.lap("Captions and sentences")
+
+            val settings = LlmSettings()
+            val runId = UUID.randomUUID().toString()
+            val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+            val dataset = if (debug && prefs.getBoolean("collectExamples", false)) {
+                ExampleStore(context.noBackupFilesDir)
+            } else null
+            val result = prepareReferences(
+                sentences, model.prefixes,
+                generate = { progress ->
+                    val chapters = if (forceGemini) null else {
+                        progress("Checking YouTube chapters…")
+                        youtubeChapters(markers.ifEmpty { fetchApiMarkers(videoId) }, sentences)
+                    }
+                    if (chapters != null) {
+                        dataset?.appendYouTubeChapters(runId, videoId, language, sentences, chapters)
+                    }
+                    val source = if (chapters == null) "gemini" else "youtube"
+                    val client = LlmClient(apiKey, settings, onReply = { index, prompt, modelName, reply ->
+                        dataset?.append(runId, videoId, language, index, prompt, modelName, settings, reply, source)
+                    })
+                    generateIdeasFromTranscript(sentences, client, loadPromptTemplates(context), progress, chapters)
+                },
+                load = { LlamaEmbedder(modelFile.path) },
+                onProgress = onProgress,
+            )
+            watch.lap("Chapters and ideas in parallel with transcript embedding, then matching")
+            val ideas = result.ideas
+            val chapterNotes = result.chapters
+            val notes = buildNotes(videoId, chapterNotes, ideas.sentences, LocalDateTime.now())
+
+            if (notes.isEmpty()) return@withContext "No ideas were found for this video."
+            onProgress("Saving Markdown notes…")
+            library.save(videoId, title.ifBlank { ideas.chapterIdeas.first().chapter.title }, notes)
+            onSaved()
+            watch.lap("Notes: build and write")
+
+            val report = describeNotesRun(result, notes, watch, model)
+            if (dataset?.writeFailed == true) "Some examples could not be saved.\n$report" else report
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: CaptionsException) {
+            error.message ?: "No captions."
+        } catch (error: LlmException) {
+            error.message ?: "The LLM did not answer."
+        } catch (error: InvalidAnswerException) {
+            "The LLM answered, but not in a usable way: ${error.message}"
+        } catch (error: InvalidChaptersException) {
+            "The chapters are not usable: ${error.message}"
+        } catch (error: Throwable) {
+            "Failed: ${error.javaClass.simpleName}: ${error.message}"
+        }
+    }
+}
+
+private fun describeNotesRun(
+    result: ReferenceResult,
+    notes: List<NoteFile>,
+    watch: Stopwatch,
+    model: EmbeddingModel,
+): String {
+    val ideas = result.ideas
+    val chapterNotes = result.chapters
+    val sentenceCount = ideas.sentences.size
+    val groupCounts = chapterNotes.flatMap { chapter -> chapter.ideas.map { it.groups.size } }
+
+    return buildString {
+        appendLine("device    ${deviceSummary()}")
+        appendLine("model     ${model.displayName}, context ${LlamaEmbedder.DEFAULT_CONTEXT_SIZE}")
+        appendLine("chapters  ${ideas.chaptersModel}")
+        appendLine("result    ${ideas.sentenceCount} sentences, ${ideas.chapterIdeas.size} chapters, ${notes.size} notes")
+        appendLine()
+        appendLine("time per step:")
+        for ((name, millis) in watch.steps) {
+            appendLine("  $name: %.1f s".format(Locale.ROOT, millis / 1000.0))
+        }
+        appendLine("  total: %.1f s".format(Locale.ROOT, watch.totalMillis() / 1000.0))
+        appendLine()
+        appendLine("Overlapping work (already included in total):")
+        appendLine("  Chapters and ideas: ${result.geminiMillis} ms")
+        for ((name, millis) in result.modelTime.steps) appendLine("  $name: $millis ms")
+        appendLine(
+            "embedding speed: about %d ms per sentence ($sentenceCount sentences), about %d ms per idea (${notes.size} ideas)".format(
+                Locale.ROOT,
+                result.modelTime.millis("Transcript embeddings") / sentenceCount.coerceAtLeast(1),
+                result.modelTime.millis("Idea embeddings and matching") / notes.size.coerceAtLeast(1),
+            ),
+        )
+        appendLine("memory: the app held at most ${peakMemoryMb()} MB")
+        appendLine(
+            "reference groups per note: most %d, notes with more than one group: %d".format(
+                Locale.ROOT, groupCounts.maxOrNull() ?: 0, groupCounts.count { it > 1 },
+            ),
+        )
+        appendLine("Saved in Playmark")
+        appendLine()
+        for (note in notes.take(2)) {
+            appendLine("=== ${note.chapterFolder} / ${note.fileName}")
+            appendLine(note.text)
+        }
+    }.trimEnd()
+}
