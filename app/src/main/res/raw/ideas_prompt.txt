@@ -4,22 +4,20 @@ You will read one chapter of a video transcript.
 {transcript}
 </chapter>
 
-Task: list every idea the speaker expresses in this chapter.
+Task: list the main ideas of this chapter, the points worth remembering.
 
 Rules:
-- An idea is one claim, argument, question, example or piece of advice. Write one entry per
-  idea: if a passage makes two points, write two ideas. Never merge points to make the list
-  shorter.
-- Go through the chapter in order, from its first sentence to its last, so that every part
-  of it is covered by at least one idea. List the ideas in the order they appear.
-- Do not write the same idea twice.
-- Skip filler, greetings and remarks about the talk itself, such as "can we go on?".
-- If the chapter is an advertisement or a sponsor message, answer with an empty list.
-- "title": at most 8 words, specific.
-- "description": one sentence that states the idea in full and makes sense without the chapter.
-- Write the titles and the descriptions in the language of the transcript.
-- Only what is actually said. Do not add outside knowledge.
+- One idea is one point, not one paragraph. Examples, stories and repetitions go inside the
+  idea they support.
+- Write a detail as a separate idea only if it is an important insight on its own.
+- Write as many ideas as the chapter really has, in order, without repeating any.
+- Skip filler and remarks about the talk itself. For an advertisement or a sponsor message,
+  answer with an empty list.
+- "title": at most 8 words, a claim and not a topic.
+- "description": one or two sentences that state the idea directly, with its reason or
+  example, and make sense on their own.
+- Use the language of the transcript and only what it says.
 - Answer with JSON only.
 
 Exact output format:
-{"ideas": [{"title": "<title>", "description": "<one sentence>"}]}
+{"ideas": [{"title": "<title>", "description": "<one or two sentences>"}]}

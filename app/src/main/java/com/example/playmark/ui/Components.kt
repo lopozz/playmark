@@ -294,6 +294,23 @@ fun PlayButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit
     }
 }
 
+/** A gear. */
+@Composable
+fun SettingsButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    IconAction(label, modifier, onClick) {
+        val unit = size.width / 18f
+        val line = Stroke(1.5f * unit)
+        drawCircle(TextSecondary, 5.5f * unit, style = line)
+        drawCircle(TextSecondary, 2f * unit, style = line)
+        for (tooth in 0 until 8) {
+            val angle = Math.PI * tooth / 4
+            val direction = Offset(kotlin.math.cos(angle).toFloat(), kotlin.math.sin(angle).toFloat())
+            drawLine(TextSecondary, center + direction * (6f * unit), center + direction * (8.5f * unit),
+                strokeWidth = 2.5f * unit)
+        }
+    }
+}
+
 /** Lines of text, the last one shorter. */
 @Composable
 fun TranscriptButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {

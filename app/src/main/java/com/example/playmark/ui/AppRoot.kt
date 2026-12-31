@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.example.playmark.*
 import com.example.playmark.ui.theme.Background
 
-private enum class Page { MAIN, SETTINGS, KEY, BENCHMARK, CHAPTERS_PROMPT, IDEAS_PROMPT }
+private enum class Page { MAIN, SETTINGS, KEY, ADVANCED, LICENSES, BENCHMARK, CHAPTERS_PROMPT, IDEAS_PROMPT }
 
 @Composable
 fun AppRoot() {
@@ -40,7 +40,11 @@ fun AppRoot() {
         loaded = true
     }
     BackHandler(page != Page.MAIN) {
-        page = if (page == Page.SETTINGS) Page.MAIN else Page.SETTINGS
+        page = when (page) {
+            Page.SETTINGS -> Page.MAIN
+            Page.BENCHMARK, Page.CHAPTERS_PROMPT, Page.IDEAS_PROMPT -> Page.ADVANCED
+            else -> Page.SETTINGS
+        }
     }
 
     Surface(color = Background, modifier = Modifier.fillMaxSize()) {
@@ -52,8 +56,8 @@ fun AppRoot() {
         when {
             !loaded -> Unit
             page == Page.BENCHMARK && isDebugBuild -> BenchmarkScreen(downloads)
-            page == Page.SETTINGS -> SettingsScreen(
-                SettingsState(
+            page == Page.SETTINGS || page == Page.ADVANCED -> {
+                val state = SettingsState(
                     geminiConnected = key != null,
                     modelStatus = status,
                     modelSizeMb = model.sizeBytes / 1_000_000,
@@ -62,9 +66,11 @@ fun AppRoot() {
                     ideasPromptEdited = promptsVersion >= 0 && prompts.isCustom(PromptKind.IDEAS),
                     showBenchmark = isDebugBuild,
                     forceGemini = forceGemini,
-                ),
-                SettingsActions(
-                    onBack = { page = Page.MAIN },
+                )
+                val actions = SettingsActions(
+                    onBack = { page = if (page == Page.ADVANCED) Page.SETTINGS else Page.MAIN },
+                    onAdvanced = { page = Page.ADVANCED },
+                    onLicenses = { page = Page.LICENSES },
                     onGemini = { page = Page.KEY },
                     onDisconnectGemini = {
                         prefs.edit().remove("key").apply()
@@ -81,8 +87,10 @@ fun AppRoot() {
                         forceGemini = !forceGemini
                         prefs.edit().putBoolean("forceGeminiChapters", forceGemini).apply()
                     },
-                ),
-            )
+                )
+                if (page == Page.SETTINGS) SettingsScreen(state, actions) else AdvancedScreen(state, actions)
+            }
+            page == Page.LICENSES -> LicensesScreen { page = Page.SETTINGS }
             page == Page.CHAPTERS_PROMPT || page == Page.IDEAS_PROMPT -> {
                 val kind = if (page == Page.CHAPTERS_PROMPT) PromptKind.CHAPTERS else PromptKind.IDEAS
                 val text = remember(kind, promptsVersion) { prompts.text(kind) }
@@ -97,16 +105,16 @@ fun AppRoot() {
                         answerKey = kind.answerKey,
                     ),
                     PromptEditorActions(
-                        onBack = { page = Page.SETTINGS },
+                        onBack = { page = Page.ADVANCED },
                         onSave = {
                             prompts.save(kind, it)
                             promptsVersion++
-                            page = Page.SETTINGS
+                            page = Page.ADVANCED
                         },
                         onReset = {
                             prompts.reset(kind)
                             promptsVersion++
-                            page = Page.SETTINGS
+                            page = Page.ADVANCED
                         },
                     ),
                 )

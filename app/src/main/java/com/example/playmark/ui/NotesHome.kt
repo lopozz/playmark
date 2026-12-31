@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import com.example.playmark.NotesProgress
@@ -60,8 +61,13 @@ fun NotesHome(state: HomeState, actions: HomeActions) {
         contentPadding = PaddingValues(vertical = Space.lg),
     ) {
         item {
-            Wordmark(Modifier.padding(horizontal = Space.screen))
-            Spacer(Modifier.height(Space.base))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Wordmark(Modifier.padding(horizontal = Space.screen))
+                Spacer(Modifier.weight(1f))
+                // Not while notes are being created: the key and the model are in use.
+                if (!state.running) SettingsButton("Settings", Modifier.padding(end = Space.sm), actions.onSettings)
+            }
+            Spacer(Modifier.height(Space.xs))
             Divider()
             Spacer(Modifier.height(Space.xl))
 
@@ -122,11 +128,6 @@ fun NotesHome(state: HomeState, actions: HomeActions) {
                     },
                 ) { actions.onRetry(id) }
             }
-        }
-
-        item {
-            Spacer(Modifier.height(Space.lg))
-            ActionButton("Settings", !state.running, TextMuted, actions.onSettings)
         }
     }
 
