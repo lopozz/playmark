@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
  * The notes are written to the internal library, and a report is returned (or the
  * reason it could not run). Every run fetches fresh captions.
  *
- * It takes minutes, so it runs in the background. `onProgress` is told in words what is happening.
+ * It takes minutes, so it runs in the background. `onProgress` is told each step as it happens.
  */
 suspend fun makeNotes(
     context: Context,
@@ -25,7 +25,7 @@ suspend fun makeNotes(
     modelFile: File,
     library: NoteLibrary,
     onSaved: () -> Unit,
-    onProgress: (String) -> Unit,
+    onProgress: (NotesStep) -> Unit,
 ): String {
     return withContext(Dispatchers.IO) {
         try {
@@ -37,8 +37,11 @@ suspend fun makeNotes(
             var language = ""
             var markers = emptyList<VideoMarker>()
             var title = ""
-            onProgress("Getting the transcript…")
-            val captions = fetchCaptionsWithInfo(videoUrl, "en") { name, chapters, tag ->
+            var duration: Int? = null
+            onProgress(NotesStep.GettingTranscript)
+            val captions = fetchCaptionsWithInfo(videoUrl, "en") { name, chapters, tag, seconds ->
+                // A live video has no length yet.
+                duration = seconds.toInt().takeIf { it > 0 }
                 language = tag
                 title = name
                 markers = chapters
@@ -57,7 +60,7 @@ suspend fun makeNotes(
                 sentences, model.prefixes,
                 generate = { progress ->
                     val chapters = if (forceGemini) null else {
-                        progress("Checking YouTube chapters…")
+                        progress(NotesStep.FindingChapters)
                         youtubeChapters(markers.ifEmpty { fetchApiMarkers(videoId) }, sentences)
                     }
                     if (chapters != null) {
@@ -78,8 +81,13 @@ suspend fun makeNotes(
             val notes = buildNotes(videoId, chapterNotes, ideas.sentences, LocalDateTime.now())
 
             if (notes.isEmpty()) return@withContext "No ideas were found for this video."
-            onProgress("Saving Markdown notes…")
-            library.save(videoId, title.ifBlank { ideas.chapterIdeas.first().chapter.title }, notes)
+            onProgress(NotesStep.Saving)
+            val transcript = Transcript(
+                ideas.sentences,
+                ideas.chapterIdeas.map { ChapterStart(it.chapter.title, it.chapter.start) },
+                duration,
+            )
+            library.save(videoId, title.ifBlank { ideas.chapterIdeas.first().chapter.title }, notes, transcript)
             onSaved()
             watch.lap("Notes: build and write")
 

@@ -157,7 +157,7 @@ private enum class Confirm(val title: String, val message: String, val action: S
     ),
     DELETE_MODEL(
         "Delete the local model?",
-        "It frees the space, but Playmark needs to download it again to create notes.",
+        "It frees the space, but Playmark needs to download it again to create ideas.",
         "Delete",
     ),
 }
@@ -222,7 +222,7 @@ private fun DatasetSettings() {
     }
     if (confirm) ConfirmDeleteDialog(
         title = "Delete dataset?",
-        message = "All collected examples will be removed. Your saved notes will stay in the library.",
+        message = "All collected examples will be removed. Your saved ideas will stay in the library.",
         onConfirm = {
             confirm = false
             busy = true

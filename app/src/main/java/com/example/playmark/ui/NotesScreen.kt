@@ -22,13 +22,11 @@ fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settin
     }
     var videos by remember { mutableStateOf<List<SavedVideo>?>(null) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    var report by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     // The run lives in the app, not in this screen: it goes on when the app is not on screen.
     val creation = (context.applicationContext as PlaymarkApp).noteCreation
     val running = creation.running
     val outcome = creation.outcome
-    var details by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         videos = withContext(Dispatchers.IO) {
@@ -41,12 +39,13 @@ fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settin
 
     LaunchedEffect(outcome) {
         if (outcome == null) return@LaunchedEffect
-        report = outcome.report
         if (outcome.saved) {
             videos = withContext(Dispatchers.IO) { library.videos() }
             // Stay on the home screen: the new video is at the top of the library.
-            status = "Saved in your library."
             link = ""
+            // Leave the finished eclipse on screen for a moment.
+            delay(2500)
+            status = ""
         } else status = outcome.report
         creation.outcomeShown()
     }
@@ -84,8 +83,6 @@ fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settin
     fun create(id: String) {
         history = listOf(id) + history.filterNot { it == id }
         prefs.edit().putString("videoHistory", history.joinToString("\n")).apply()
-        report = ""
-        details = false
         status = ""
         creation.start(id)
     }
@@ -96,11 +93,14 @@ fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settin
         canCreate = apiKey != null,
         link = link,
         running = running,
+        progress = when {
+            running -> creation.progress
+            outcome?.saved == true -> creation.progress.copy(saved = true)
+            else -> null
+        },
         videos = videos,
         alreadySaved = videos?.firstOrNull { it.id == id && it.count > 0 },
-        status = if (running) creation.progress else status,
-        report = if (running) "" else report,
-        showDetails = details,
+        status = if (running) "" else status,
         unfinished = if (apiKey != null && !running && outcome == null && videos != null) history.filterNot { it in savedIds } else emptyList(),
     )
     val actions = HomeActions(
@@ -111,8 +111,6 @@ fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settin
         },
         onOpenSaved = { selected = it.id },
         onRecreate = { if (id != null && apiKey != null) create(id) },
-        onToggleDetails = { details = !details },
-        onCopyReport = { copyToClipboard(context, report) },
         onOpenVideo = { selected = it.id },
         onDeleteVideo = { deleted ->
             scope.launch {
@@ -125,7 +123,7 @@ fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settin
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    status = "Could not delete the notes."
+                    status = "Could not delete the ideas."
                 }
             }
         },
@@ -133,7 +131,6 @@ fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settin
             removeFromHistory(removedId)
             if (id == removedId) {
                 status = ""
-                report = ""
             }
         },
         onRetry = { retryId ->

@@ -46,5 +46,10 @@ fun parseNote(note: NoteFile): ReaderNote {
 /** "5_Defining_the_Nature" becomes "Defining the Nature": the folder name without its number. */
 fun chapterTitle(folder: String) = folder.substringAfter('_').replace('_', ' ')
 
+/** The length of a video: "10:12", or "1:02:05" from one hour on. */
+fun videoLength(seconds: Int): String =
+    if (seconds < 3600) clockTime(seconds)
+    else "%d:%02d:%02d".format(java.util.Locale.ROOT, seconds / 3600, seconds / 60 % 60, seconds % 60)
+
 /** 94 seconds become "1:34". */
 fun clockTime(seconds: Int): String = "%d:%02d".format(java.util.Locale.ROOT, seconds / 60, seconds % 60)

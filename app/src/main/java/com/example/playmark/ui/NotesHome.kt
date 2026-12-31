@@ -11,8 +11,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import com.example.playmark.NotesProgress
 import com.example.playmark.SavedVideo
 import com.example.playmark.canonicalVideoUrl
+import com.example.playmark.videoLength
 import com.example.playmark.ui.theme.*
 
 /** What the home screen shows. It only draws: [NotesScreen] holds the state and does the work. */
@@ -21,13 +23,13 @@ data class HomeState(
     val canCreate: Boolean,
     val link: String,
     val running: Boolean,
+    /** Not null while notes are being created, and for a moment after they are saved. */
+    val progress: NotesProgress?,
     /** The library, or null while it is still being read. */
     val videos: List<SavedVideo>?,
     /** The video of the pasted link, if its notes already exist. */
     val alreadySaved: SavedVideo?,
     val status: String,
-    val report: String,
-    val showDetails: Boolean,
     /** Ids of the videos started but never finished. */
     val unfinished: List<String>,
 )
@@ -37,8 +39,6 @@ class HomeActions(
     val onCreate: () -> Unit,
     val onOpenSaved: (SavedVideo) -> Unit,
     val onRecreate: () -> Unit,
-    val onToggleDetails: () -> Unit,
-    val onCopyReport: () -> Unit,
     val onOpenVideo: (SavedVideo) -> Unit,
     val onDeleteVideo: (SavedVideo) -> Unit,
     val onRemoveUnfinished: (String) -> Unit,
@@ -65,41 +65,25 @@ fun NotesHome(state: HomeState, actions: HomeActions) {
             Divider()
             Spacer(Modifier.height(Space.xl))
 
-            if (state.canCreate) {
+            if (state.progress != null) {
+                EclipseProgress(state.progress)
+            } else if (state.canCreate) {
                 Column(Modifier.padding(horizontal = Space.screen)) {
-                    Tagline()
-                    Spacer(Modifier.height(Space.md))
-                    Text("Your knowledge.\nIn one place.", style = ScreenHeadingStyle, color = TextPrimary)
-                    if (libraryEmpty) {
-                        Spacer(Modifier.height(Space.md))
-                        Text("Turn what you watch into knowledge worth keeping.", style = BodyStyle, color = TextSecondary)
+                    ConfigTextField("Paste a YouTube URL…", state.link, actions.onLink, clearLabel = "Clear YouTube URL")
+                    val saved = state.alreadySaved
+                    if (saved != null) {
+                        PrimaryButton("Open saved ideas") { actions.onOpenSaved(saved) }
+                        ActionButton("Recreate ideas", onClick = actions.onRecreate)
+                    } else {
+                        PrimaryButton(
+                            "Create ideas",
+                            enabled = state.videos != null && state.link.isNotBlank(),
+                            onClick = actions.onCreate,
+                        )
                     }
-                }
-                Spacer(Modifier.height(Space.lg))
-                ConfigTextField(
-                    "Paste a YouTube URL…", state.link, actions.onLink,
-                    enabled = !state.running, clearLabel = "Clear YouTube URL",
-                )
-                val saved = state.alreadySaved
-                if (saved != null && !state.running) {
-                    PrimaryButton("Open saved notes") { actions.onOpenSaved(saved) }
-                    ActionButton("Recreate notes", onClick = actions.onRecreate)
-                } else {
-                    PrimaryButton(
-                        if (state.running) "Creating notes…" else "Create notes",
-                        enabled = !state.running && state.videos != null && state.link.isNotBlank(),
-                        onClick = actions.onCreate,
-                    )
                 }
             }
             if (state.status.isNotBlank()) StatusLine(state.status)
-            if (state.report.isNotEmpty() && state.report != state.status) {
-                ActionButton(if (state.showDetails) "Hide details" else "Show details", onClick = actions.onToggleDetails)
-                if (state.showDetails) {
-                    ActionButton("Copy report", onClick = actions.onCopyReport)
-                    ReportBox(state.report)
-                }
-            }
 
             Spacer(Modifier.height(Space.xl))
             SectionLabel("Library")
@@ -117,9 +101,10 @@ fun NotesHome(state: HomeState, actions: HomeActions) {
 
         items(state.videos.orEmpty(), key = { it.id }) { video ->
             ListRow(
-                video.title, "${video.count} notes",
+                video.title,
+                listOfNotNull(video.durationSeconds?.let(::videoLength), "${video.count} ideas").joinToString(" · "),
                 leading = { VideoThumbnail(video.id, actions.loadThumbnail) },
-                trailing = { MoreButton("Delete the notes of ${video.title}") { toDelete = video } },
+                trailing = { MoreButton("Delete the ideas of ${video.title}") { toDelete = video } },
             ) { actions.onOpenVideo(video) }
         }
 
@@ -147,8 +132,8 @@ fun NotesHome(state: HomeState, actions: HomeActions) {
 
     toDelete?.let { video ->
         ConfirmDeleteDialog(
-            title = "Delete these notes?",
-            message = "The ${video.count} notes of \"${video.title}\" will be removed from Playmark.",
+            title = "Delete these ideas?",
+            message = "The ${video.count} ideas of \"${video.title}\" will be removed from Playmark.",
             onConfirm = { toDelete = null; actions.onDeleteVideo(video) },
             onDismiss = { toDelete = null },
         )

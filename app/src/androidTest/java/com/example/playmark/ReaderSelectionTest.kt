@@ -40,19 +40,19 @@ class ReaderSelectionTest {
     @Test fun selectIdeaTitleWithoutExpanding() {
         openReader()
         selectWord("Idea heading")
-        compose.onNodeWithText("Copy note").assertDoesNotExist()
+        compose.onNodeWithText("Words from the transcript").assertDoesNotExist()
     }
 
     @Test fun selectDescriptionWithoutExpanding() {
         openReader()
         selectWord("Some useful information")
-        compose.onNodeWithText("Copy note").assertDoesNotExist()
+        compose.onNodeWithText("Words from the transcript").assertDoesNotExist()
     }
 
     @Test fun tapToExpandThenSelectQuote() {
         openReader()
         compose.onNodeWithText("Idea heading", useUnmergedTree = true).performTouchInput { click() }
-        compose.onNodeWithText("Copy note").assertIsDisplayed()
+        compose.onNodeWithText("Words from the transcript").assertIsDisplayed()
         selectWord("Words from the transcript")
     }
 }

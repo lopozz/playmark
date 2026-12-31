@@ -30,8 +30,7 @@ class NoteCreation(
     var running by mutableStateOf(false)
         private set
 
-    /** What is happening now, in words. */
-    var progress by mutableStateOf("")
+    var progress by mutableStateOf(NotesProgress())
         private set
 
     /** How the last run ended, until a screen has shown it (see [outcomeShown]). */
@@ -43,7 +42,7 @@ class NoteCreation(
         if (running) return
         running = true
         outcome = null
-        progress = "Getting the transcript…"
+        progress = NotesProgress()
         try {
             ContextCompat.startForegroundService(context,
                 Intent(context, NotesService::class.java).putExtra("video", videoId))
@@ -68,10 +67,10 @@ class NoteCreation(
                     context, key, canonicalVideoUrl(videoId), EmbeddingModels.default,
                     downloads.fileOf(EmbeddingModels.default), NoteLibrary(File(context.filesDir, "library")),
                     { saved = true },
-) { progress = it }
+) { progress = progress.after(it) }
                 outcome = NotesOutcome(saved, report)
             } catch (error: CancellationException) {
-                outcome = NotesOutcome(saved, "The creation of the notes was stopped.")
+                outcome = NotesOutcome(saved, "The creation of the ideas was stopped.")
                 throw error
             } finally {
                 running = false

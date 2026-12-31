@@ -125,7 +125,7 @@ class ReferenceBuilderTest {
 
     @Test
     fun progressIsReportedForEverySentenceAndEveryIdea() {
-        val progress = mutableListOf<String>()
+        val progress = mutableListOf<NotesStep>()
         val input = listOf(
             chapterIdeas(firstChapter, "Fear of failure"),
             chapterIdeas(secondChapter, "Guitar strings"),
@@ -134,9 +134,9 @@ class ReferenceBuilderTest {
         buildReferences(sentences, input, BagOfWordsEmbedder()) { progress.add(it) }
 
         assertEquals(14, progress.size)
-        assertEquals("Embedding the transcript: sentence 1 of 12...", progress.first())
-        assertEquals("Embedding the transcript: sentence 12 of 12...", progress[11])
-        assertEquals("Finding the references of idea 1 of 2...", progress[12])
-        assertEquals("Finding the references of idea 2 of 2...", progress.last())
+        assertEquals(NotesStep.SentencesRead(1, 12), progress.first())
+        assertEquals(NotesStep.SentencesRead(12, 12), progress[11])
+        assertEquals(NotesStep.IdeasMatched(1, 2), progress[12])
+        assertEquals(NotesStep.IdeasMatched(2, 2), progress.last())
     }
 }

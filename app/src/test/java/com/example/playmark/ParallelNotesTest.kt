@@ -34,7 +34,7 @@ class ParallelNotesTest {
         }, load = {
             assertTrue(remote.await(5, TimeUnit.SECONDS))
             model
-        }, onProgress = { if (it.contains("sentence 1 of")) local.countDown() })
+        }, onProgress = { if (it is NotesStep.SentencesRead) local.countDown() })
         assertEquals(sentences.map { "doc " + it.text } + "query Title description", model.inputs)
         assertEquals(listOf(listOf(0, 1, 2, 3)), result.chapters.single().ideas.single().groups)
         assertTrue(model.closed)

@@ -34,7 +34,7 @@ class IdeasResult(
  * of each chapter, one request per chapter.
  *
  * It does network work and takes minutes for a long video: never call it from the main thread.
- * `onProgress` is told in words what is happening. `getCaptions` is how the captions are
+ * `onProgress` is told each step as it happens. `getCaptions` is how the captions are
  * obtained (json3 text); the tests replace it with a fake.
  *
  * It throws CaptionsException, LlmException, InvalidAnswerException or InvalidChaptersException,
@@ -45,10 +45,10 @@ suspend fun generateIdeas(
     language: String,
     client: LlmClient,
     templates: PromptTemplates,
-    onProgress: (String) -> Unit = {},
+    onProgress: (NotesStep) -> Unit = {},
     getCaptions: (String, String) -> String = ::fetchCaptions,
 ): IdeasResult {
-    onProgress("Downloading the captions...")
+    onProgress(NotesStep.GettingTranscript)
     val sentences = parseCaptions(getCaptions(videoUrl, language))
     return generateIdeasFromTranscript(sentences, client, templates, onProgress)
 }
@@ -57,7 +57,7 @@ internal suspend fun generateIdeasFromTranscript(
     sentences: List<Sentence>,
     client: LlmClient,
     templates: PromptTemplates,
-    onProgress: (String) -> Unit,
+    onProgress: (NotesStep) -> Unit,
     youtube: List<Chapter>? = null,
 ): IdeasResult {
     if (sentences.isEmpty()) {
@@ -65,16 +65,19 @@ internal suspend fun generateIdeasFromTranscript(
     }
 
     val chaptersAnswer = if (youtube != null) {
-        onProgress("Using ${youtube.size} YouTube chapters…")
         LlmResult(youtube, "YouTube")
     } else {
-        onProgress("Asking for the chapters (${sentences.size} sentences)...")
+        onProgress(NotesStep.FindingChapters)
         val prompt = fillChaptersPrompt(templates.chapters, buildTranscriptForChapters(sentences))
         client.ask(prompt) { answer ->
             cutIntoChapters(parseChaptersAnswer(answer), sentences)
         }
     }
     val chapters = chaptersAnswer.value
+
+    onProgress(NotesStep.ChapterIdeasDone(0, chapters.size))
+    val lock = Any()
+    var chaptersDone = 0
 
     val chapterIdeas = coroutineScope {
         val slots = Semaphore(2)
@@ -84,11 +87,11 @@ internal suspend fun generateIdeasFromTranscript(
             // Start the next chapter as soon as either slot frees up. Only stagger close starts.
             slots.acquire()
             lastStart?.let { delay(Random.nextLong(100, 251) - it.elapsedNow().inWholeMilliseconds) }
-            onProgress("Chapter ${index + 1} of ${chapters.size}: asking for the ideas...")
             lastStart = TimeSource.Monotonic.markNow()
             async(Dispatchers.IO) {
                 try {
                     val answer = runInterruptible { client.ask(prompt, index, ::parseIdeasAnswer) }
+                    synchronized(lock) { onProgress(NotesStep.ChapterIdeasDone(++chaptersDone, chapters.size)) }
                     ChapterIdeas(chapter, answer.value, answer.model)
                 } finally {
                     slots.release()

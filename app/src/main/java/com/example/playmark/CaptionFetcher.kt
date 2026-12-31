@@ -22,10 +22,10 @@ class CaptionsException(message: String) : Exception(message)
  * (for example when there is no network).
  */
 fun fetchCaptions(videoUrl: String, language: String = "en"): String {
-    return fetchCaptionsWithInfo(videoUrl, language) { _, _, _ -> }
+    return fetchCaptionsWithInfo(videoUrl, language) { _, _, _, _ -> }
 }
 
-internal fun fetchCaptionsWithInfo(videoUrl: String, language: String, onInfo: (String, List<VideoMarker>, String) -> Unit): String {
+internal fun fetchCaptionsWithInfo(videoUrl: String, language: String, onInfo: (title: String, chapters: List<VideoMarker>, language: String, durationSeconds: Long) -> Unit): String {
     makeSureNewPipeIsReady()
 
     val videoInfo = StreamInfo.getInfo(videoUrl)
@@ -37,7 +37,7 @@ internal fun fetchCaptionsWithInfo(videoUrl: String, language: String, onInfo: (
 
     onInfo(videoInfo.name.orEmpty(), videoInfo.streamSegments.orEmpty().map {
         VideoMarker(it.title.orEmpty(), it.startTimeSeconds * 1000L)
-    }, track.languageTag)
+    }, track.languageTag, videoInfo.duration)
     val response = HttpDownloader().execute(
         org.schabi.newpipe.extractor.downloader.Request.newBuilder()
             .get(asJson3Url(track.content))

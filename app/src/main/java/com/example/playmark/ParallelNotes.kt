@@ -17,44 +17,36 @@ internal data class ReferenceResult(
 internal suspend fun <T> prepareReferences(
     sentences: List<Sentence>,
     prefixes: EmbeddingPrefixes,
-    generate: suspend ((String) -> Unit) -> IdeasResult,
+    generate: suspend ((NotesStep) -> Unit) -> IdeasResult,
     load: () -> T,
-    onProgress: (String) -> Unit,
+    onProgress: (NotesStep) -> Unit,
 ): ReferenceResult where T : TextEmbedder, T : AutoCloseable = coroutineScope {
     require(sentences.isNotEmpty())
+    // Both jobs report from their own thread: one at a time.
     val lock = Any()
-    var remote = "Preparing chapters…"
-    var local = "Loading the embedding model…"
-    fun update(gemini: String? = null, embedding: String? = null) {
+    fun report(step: NotesStep) {
         ensureActive()
-        synchronized(lock) {
-            if (gemini != null) remote = gemini
-            if (embedding != null) local = embedding
-            onProgress("$remote\n$local")
-        }
+        synchronized(lock) { onProgress(step) }
     }
 
     val pendingIdeas = async(Dispatchers.IO) {
         val start = System.nanoTime()
-        val ideas = generate { ensureActive(); update(gemini = it) }
+        val ideas = generate(::report)
         val elapsed = (System.nanoTime() - start) / 1_000_000
-        update(gemini = "Ideas ready.")
+        report(NotesStep.IdeasReady(ideas.chapterIdeas.sumOf { it.ideas.size }))
         ideas to elapsed
     }
 
-    update()
     val timing = Stopwatch()
     load().use { model ->
         timing.lap("Model load")
-        val windows = transcriptVectors(sentences, model, prefixes) { update(embedding = it) }
+        val windows = transcriptVectors(sentences, model, prefixes) {
+            report(NotesStep.SentencesRead(it, sentences.size))
+        }
         timing.lap("Transcript embeddings")
-        update(embedding = "Transcript ready.")
         val (ideas, geminiMillis) = pendingIdeas.await()
         timing.lap("Waiting for ideas")
-        val chapters = matchIdeas(windows, ideas.chapterIdeas, model, prefixes) {
-            ensureActive()
-            onProgress(it)
-        }
+        val chapters = matchIdeas(windows, ideas.chapterIdeas, model, prefixes, ::report)
         timing.lap("Idea embeddings and matching")
         ReferenceResult(ideas, chapters, timing, geminiMillis)
     }

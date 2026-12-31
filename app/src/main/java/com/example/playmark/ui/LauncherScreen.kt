@@ -60,7 +60,7 @@ internal fun EclipseMark(modifier: Modifier = Modifier) {
 internal fun Welcome(onStart: () -> Unit, settings: () -> Unit) {
     SetupPage("Turn videos into lasting knowledge.", step = 1) {
         EclipseMark(Modifier.padding(horizontal = Space.screen, vertical = Space.base))
-        Body("Playmark organizes a video into chapters and creates a Markdown note for each key idea.")
+        Body("Playmark organizes a video into chapters and saves each key idea as Markdown.")
         Body("Every quote links back to the moment it appears in the video.")
         Spacer(Modifier.height(Space.base))
         OutlinedAccentButton("Get started  →", onClick = onStart)

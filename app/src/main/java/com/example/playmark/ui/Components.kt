@@ -1,5 +1,13 @@
 package com.example.playmark.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size as ComposeSize
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -240,13 +248,83 @@ fun MoreButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit
     ) { Text("⋮", style = SubheadingStyle, color = TextMuted) }
 }
 
-/** The three dots, and the menu they open with the two actions: Edit and Delete. */
+/** An 18 dp drawing that can be tapped. `label` says what it does to who cannot see it. */
 @Composable
-fun ActionsMenu(label: String, modifier: Modifier = Modifier, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun IconAction(label: String, modifier: Modifier, onClick: () -> Unit, draw: DrawScope.() -> Unit) {
+    Box(
+        modifier.size(Size.touchTarget).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { Canvas(Modifier.size(18.dp), draw) }
+}
+
+/** The usual symbol for "copy": one sheet in front of another. */
+@Composable
+fun CopyButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    IconAction(label, modifier, onClick) {
+        val line = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
+        val side = size.width * 0.68f
+        val shift = size.width - side
+        val corner = CornerRadius(2.dp.toPx())
+        // The sheet in front, at the bottom left.
+        drawRoundRect(TextSecondary, Offset(0f, shift), ComposeSize(side, side), corner, style = line)
+        // Only the top and the right edge of the one behind can be seen.
+        val behind = Path().apply {
+            moveTo(shift, shift / 2)
+            lineTo(shift, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width, side)
+            lineTo(side + shift / 2, side)
+        }
+        drawPath(behind, TextSecondary, style = line)
+    }
+}
+
+/** A triangle, in sand like the timestamps: both open the video. */
+@Composable
+fun PlayButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    IconAction(label, modifier, onClick) {
+        val triangle = Path().apply {
+            moveTo(size.width * 0.18f, size.height * 0.05f)
+            lineTo(size.width * 0.95f, size.height / 2)
+            lineTo(size.width * 0.18f, size.height * 0.95f)
+            close()
+        }
+        drawPath(triangle, Accent)
+    }
+}
+
+/** Lines of text, the last one shorter. */
+@Composable
+fun TranscriptButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    IconAction(label, modifier, onClick) {
+        for ((row, length) in listOf(1f, 1f, 1f, 0.6f).withIndex()) {
+            val y = size.height * (0.14f + 0.24f * row)
+            drawLine(TextSecondary, Offset(0f, y), Offset(size.width * length, y),
+                strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+        }
+    }
+}
+
+/** The three dots, and the menu they open: the actions in `first`, then Edit and Delete. */
+@Composable
+fun ActionsMenu(
+    label: String,
+    modifier: Modifier = Modifier,
+    first: List<Pair<String, () -> Unit>> = emptyList(),
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         MoreButton(label) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Surface) {
+            for ((name, action) in first) {
+                DropdownMenuItem(
+                    text = { Text(name, style = BodyStyle, color = TextPrimary) },
+                    onClick = { open = false; action() },
+                )
+            }
             DropdownMenuItem(
                 text = { Text("Edit", style = BodyStyle, color = TextPrimary) },
                 onClick = { open = false; onEdit() },

@@ -60,7 +60,7 @@ class IdeaPipelineTest {
 
     private fun run(
         client: LlmClient,
-        progress: MutableList<String> = mutableListOf(),
+        progress: MutableList<NotesStep> = mutableListOf(),
         json3: String = captions,
     ) = runBlocking { generateIdeas("https://www.youtube.com/watch?v=x", "en", client, templates, { progress.add(it) }) { _, _ -> json3 } }
 
@@ -112,7 +112,10 @@ class IdeaPipelineTest {
         val active = AtomicInteger()
         val thirdStarted = CountDownLatch(1)
         val starts = mutableListOf<Long>()
+        // A first run without timing, so that loading the classes does not delay the first request.
+        runBlocking { generateIdeasFromTranscript(sentences, client(mutableListOf()), templates, {}, chapters) }
         val transport = LlmTransport { url, key, body, timeout ->
+            synchronized(starts) { starts.add(System.nanoTime()) }
             try {
                 assertTrue(active.incrementAndGet() <= 2)
                 when {
@@ -126,9 +129,7 @@ class IdeaPipelineTest {
             }
         }
         val result = runBlocking {
-            generateIdeasFromTranscript(sentences, LlmClient("key", transport = transport), templates, {
-                if (it.startsWith("Chapter ")) starts.add(System.nanoTime())
-            }, chapters)
+            generateIdeasFromTranscript(sentences, LlmClient("key", transport = transport), templates, {}, chapters)
         }
         assertEquals(4, starts.size)
         assertTrue(starts.zipWithNext().all { (a, b) -> b - a >= 95_000_000L })
@@ -137,16 +138,17 @@ class IdeaPipelineTest {
 
     @Test
     fun progressIsReportedStepByStep() {
-        val progress = mutableListOf<String>()
+        val progress = mutableListOf<NotesStep>()
 
         run(client(mutableListOf()), progress = progress)
 
         assertEquals(
             listOf(
-                "Downloading the captions...",
-                "Asking for the chapters (8 sentences)...",
-                "Chapter 1 of 2: asking for the ideas...",
-                "Chapter 2 of 2: asking for the ideas...",
+                NotesStep.GettingTranscript,
+                NotesStep.FindingChapters,
+                NotesStep.ChapterIdeasDone(0, 2),
+                NotesStep.ChapterIdeasDone(1, 2),
+                NotesStep.ChapterIdeasDone(2, 2),
             ),
             progress,
         )

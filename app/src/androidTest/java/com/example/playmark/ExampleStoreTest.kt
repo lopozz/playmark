@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.content.Intent
 import java.io.File
 import java.util.zip.ZipFile
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -82,7 +83,10 @@ class ExampleStoreTest {
                 val chapter = JSONObject(yt.getString("output")).getJSONArray("chapters").getJSONObject(1)
                 assertEquals("Answer", chapter.getString("title"))
                 assertEquals(1, chapter.getInt("start"))
-                assertEquals(1750L, chapter.getLong("start_ms"))
+                assertFalse(chapter.has("start_ms"))
+                val last = JSONArray(yt.getString("segments")).getJSONObject(1)
+                assertEquals(1, last.getInt("start"))
+                assertEquals(1, last.getInt("end"))
             }
         } finally {
             dir.deleteRecursively()

@@ -65,7 +65,7 @@ fun PromptEditorScreen(state: PromptEditorState, actions: PromptEditorActions) {
             StatusLine("The answer format with \"${state.answerKey}\" is missing: the answer may not be understood.", Accent)
         }
         Text(
-            "New notes use this prompt. Notes already saved do not change until you recreate them, " +
+            "New videos use this prompt. Ideas already saved do not change until you recreate them, " +
                 "and recreating asks Gemini again.",
             style = MetadataStyle, color = TextMuted,
             modifier = Modifier.padding(horizontal = Space.screen, vertical = Space.sm),

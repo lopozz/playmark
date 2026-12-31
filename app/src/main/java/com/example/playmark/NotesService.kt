@@ -29,7 +29,7 @@ class NotesService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel("notes", "Note creation", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel("notes", "Idea creation", NotificationManager.IMPORTANCE_LOW))
         }
         startForeground(NOTIFICATION_ID, notification())
         val videoId = intent?.getStringExtra("video")
@@ -53,7 +53,7 @@ class NotesService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Builder(this, "notes")
             .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("Creating notes")
+            .setContentTitle("Creating ideas")
             .setContentText("Tap to see progress")
             .setContentIntent(open)
             .setOngoing(true).setOnlyAlertOnce(true).setProgress(0, 0, true).build()

@@ -83,7 +83,7 @@ internal fun runSentenceBenchmark(
     val times = (1..runs).map { run ->
         val start = System.nanoTime()
         windows = transcriptVectors(sentences, embedder, prefixes) {
-            onProgress("Run $run of $runs: $it")
+            onProgress("Run $run of $runs: sentence $it of ${sentences.size}")
         }.size
         (System.nanoTime() - start) / 1_000_000
     }

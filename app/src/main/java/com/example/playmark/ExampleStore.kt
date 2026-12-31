@@ -38,7 +38,6 @@ internal class ExampleStore(directory: File) {
                 for (chapter in chapters) addJsonObject {
                     put("title", chapter.title)
                     put("start", chapter.start)
-                    put("start_ms", chapter.youtubeStartMillis)
                 }
             }
         }
@@ -58,6 +57,7 @@ internal class ExampleStore(directory: File) {
         put("chapter_source", source)
         put("input", input)
         put("output", output)
+        if (chapterIndex == null) put("segments", chapterSegments(input, output))
         put("model", model)
         put("created_at_ms", System.currentTimeMillis())
     }
@@ -79,10 +79,32 @@ internal class ExampleStore(directory: File) {
                     db.endTransaction()
                 }
             }
+            if (db.version == 1) {
+                db.beginTransaction()
+                try {
+                    db.execSQL("ALTER TABLE examples ADD COLUMN segments TEXT")
+                    addMissingSegments(db)
+                    db.version = 2
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+            }
             return db
         } catch (error: Exception) {
             db.close()
             throw error
+        }
+    }
+
+    // Chapter rows collected before the segments were stored.
+    private fun addMissingSegments(db: SQLiteDatabase) {
+        db.rawQuery("SELECT id, input, output FROM examples WHERE task = 'chapters'", null).use { rows ->
+            while (rows.moveToNext()) {
+                val segments = chapterSegments(rows.getString(1).orEmpty(), rows.getString(2).orEmpty()) ?: continue
+                val values = ContentValues().apply { put("segments", segments) }
+                db.update("examples", values, "id = ?", arrayOf(rows.getLong(0).toString()))
+            }
         }
     }
 

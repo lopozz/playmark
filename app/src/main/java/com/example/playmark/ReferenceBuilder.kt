@@ -14,16 +14,18 @@ package com.example.playmark
  *
  * `prefixes` are the ones of the embedding model in use (each model has its own).
  * Embedding takes time (the model runs on the phone), so never call this from the main thread.
- * `onProgress` is told in words what is happening.
+ * `onProgress` is told each step as it happens.
  */
 fun buildReferences(
     sentences: List<Sentence>,
     chapterIdeas: List<ChapterIdeas>,
     embedder: TextEmbedder,
     prefixes: EmbeddingPrefixes = EMBEDDING_GEMMA_PREFIXES,
-    onProgress: (String) -> Unit = {},
+    onProgress: (NotesStep) -> Unit = {},
 ): List<ChapterNotes> {
-    val windowVectors = transcriptVectors(sentences, embedder, prefixes, onProgress)
+    val windowVectors = transcriptVectors(sentences, embedder, prefixes) {
+        onProgress(NotesStep.SentencesRead(it, sentences.size))
+    }
 
     return matchIdeas(windowVectors, chapterIdeas, embedder, prefixes, onProgress)
 }
@@ -33,16 +35,13 @@ internal fun matchIdeas(
     chapterIdeas: List<ChapterIdeas>,
     embedder: TextEmbedder,
     prefixes: EmbeddingPrefixes,
-    onProgress: (String) -> Unit,
+    onProgress: (NotesStep) -> Unit,
 ): List<ChapterNotes> {
     val ideaCount = chapterIdeas.sumOf { it.ideas.size }
     var ideasDone = 0
 
     return chapterIdeas.map { item ->
         val ideasWithReferences = item.ideas.map { idea ->
-            ideasDone++
-            onProgress("Finding the references of idea $ideasDone of $ideaCount...")
-
             val ideaVector = embedder.embed(prefixes.queryText("${idea.title} ${idea.description}"))
             val groups = findReferenceGroups(
                 windowVectors = windowVectors,
@@ -50,6 +49,7 @@ internal fun matchIdeas(
                 chapterStart = item.chapter.start,
                 chapterEnd = item.chapter.end,
             )
+            onProgress(NotesStep.IdeasMatched(++ideasDone, ideaCount))
             IdeaWithReferences(idea, groups)
         }
         ChapterNotes(item.chapter, ideasWithReferences)
@@ -61,13 +61,12 @@ internal fun transcriptVectors(
     sentences: List<Sentence>,
     embedder: TextEmbedder,
     prefixes: EmbeddingPrefixes,
-    onProgress: (String) -> Unit,
+    onSentenceRead: (Int) -> Unit,
 ): List<FloatArray> {
     val width = minOf(EMBED_WINDOW, sentences.size)
     val recent = ArrayDeque<FloatArray>()
     val windows = mutableListOf<FloatArray>()
     sentences.forEachIndexed { index, sentence ->
-        onProgress("Embedding the transcript: sentence ${index + 1} of ${sentences.size}...")
         recent.addLast(embedder.embed(prefixes.documentText(sentence.text)))
         if (recent.size == width) {
             val sum = FloatArray(recent.first().size)
@@ -77,6 +76,7 @@ internal fun transcriptVectors(
             windows.add(normalized(sum))
             recent.removeFirst()
         }
+        onSentenceRead(index + 1)
     }
     return windows
 }

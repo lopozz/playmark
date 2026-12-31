@@ -37,6 +37,8 @@ data class ReaderState(
     /** The notes of the open chapter. */
     val notes: List<ReaderNote>,
     val message: String,
+    /** False for videos saved before the transcript was kept. */
+    val hasTranscript: Boolean = false,
 )
 
 class ReaderActions(
@@ -49,6 +51,9 @@ class ReaderActions(
     val onDeleteNote: (ReaderNote) -> Unit,
     val onRenameChapter: (ChapterRow, title: String) -> Unit,
     val onDeleteChapter: (ChapterRow) -> Unit,
+    val onOpenTranscript: () -> Unit = {},
+    /** Opens the transcript at the quotes of an idea. */
+    val onShowInTranscript: (ReaderNote) -> Unit = {},
 )
 
 @Composable
@@ -62,7 +67,15 @@ fun ReaderScreen(state: ReaderState, actions: ReaderActions) {
 
     LazyColumn(Modifier.fillMaxSize().systemBarsPadding(), contentPadding = PaddingValues(bottom = Space.xl)) {
         item {
-            BackBar(if (chapter == null) "Library" else "Chapters", actions.onBack)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BackBar(if (chapter == null) "Library" else "Chapters", actions.onBack)
+                if (chapter == null) {
+                    Spacer(Modifier.weight(1f))
+                    PlayButton("Watch on YouTube") { actions.onWatch(0) }
+                    if (state.hasTranscript) TranscriptButton("Read transcript", onClick = actions.onOpenTranscript)
+                    Spacer(Modifier.width(Space.sm))
+                }
+            }
             Divider()
             // Inside a chapter the header is only its title: the ideas need the room.
             Column(Modifier.padding(horizontal = Space.screen, vertical = if (chapter == null) Space.lg else Space.base)) {
@@ -71,30 +84,23 @@ fun ReaderScreen(state: ReaderState, actions: ReaderActions) {
                 }
                 if (chapter == null) {
                     val notes = state.chapters.sumOf { it.noteCount }
-                    val source = if (state.chapters.any { it.startSeconds != null }) "YouTube" else "Gemini"
                     Text(
-                        "${state.chapters.size} $source chapters · $notes notes",
+                        "${state.chapters.size} chapters · $notes ideas",
                         style = MetadataStyle, color = TextMuted, modifier = Modifier.padding(top = Space.sm),
                     )
-                } else {
-                    chapter.startSeconds?.let { seconds ->
-                        ActionButton("Watch from ${clockTime(seconds)}") { actions.onWatch(seconds) }
-                    }
                 }
             }
             if (state.message.isNotBlank()) StatusLine(state.message)
         }
         if (chapter == null) {
             item {
-                ActionButton("Watch on YouTube") { actions.onWatch(0) }
-                Spacer(Modifier.height(Space.base))
                 SectionLabel("Chapters")
                 Divider()
             }
             items(state.chapters.size) { index ->
                 val row = state.chapters[index]
                 ListRow(
-                    row.title, (row.startSeconds?.let(::clockTime) ?: "%02d".format(index + 1)) + " · ${row.noteCount} notes",
+                    row.title, (row.startSeconds?.let(::clockTime) ?: "%02d".format(index + 1)) + " · ${row.noteCount} ideas",
                     trailing = {
                         ActionsMenu(
                             "Actions for the chapter ${row.title}",
@@ -106,7 +112,7 @@ fun ReaderScreen(state: ReaderState, actions: ReaderActions) {
             }
         } else {
             items(state.notes) { note ->
-                NoteView(note, actions, onEdit = { editingNote = note }, onDelete = { deletingNote = note })
+                NoteView(note, actions, state.hasTranscript, onEdit = { editingNote = note }, onDelete = { deletingNote = note })
                 Divider()
             }
         }
@@ -149,7 +155,7 @@ fun ReaderScreen(state: ReaderState, actions: ReaderActions) {
  * stay hidden until you tap the idea.
  */
 @Composable
-private fun NoteView(note: ReaderNote, actions: ReaderActions, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun NoteView(note: ReaderNote, actions: ReaderActions, hasTranscript: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
     var open by rememberSaveable(note.title) { mutableStateOf(false) }
     val quotes = note.blocks.filterIsInstance<NoteBlock.Quote>()
     val title = note.title.replaceFirstChar { it.uppercase() }
@@ -180,15 +186,21 @@ private fun NoteView(note: ReaderNote, actions: ReaderActions, onEdit: () -> Uni
                     }
                 }
                 DisableSelection {
-                    ActionsMenu("Actions for the idea $title", onEdit = onEdit, onDelete = onDelete)
+                    val show = "Show in transcript" to { actions.onShowInTranscript(note) }
+                    ActionsMenu(
+                        "Actions for the idea $title",
+                        first = listOfNotNull(
+                            show.takeIf { hasTranscript && quotes.isNotEmpty() },
+                            "Copy idea" to { actions.onCopy(note) },
+                        ),
+                        onEdit = onEdit,
+                        onDelete = onDelete,
+                    )
                 }
             }
             if (open) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = Space.screen).padding(bottom = Space.base)) {
                     for (quote in quotes) QuoteView(quote, actions.onWatch)
-                    DisableSelection {
-                        ActionButtonInline("Copy note") { actions.onCopy(note) }
-                    }
                 }
             }
         }
@@ -205,14 +217,4 @@ private fun QuoteView(quote: NoteBlock.Quote, watch: (Int) -> Unit) {
             Text(quote.text, style = BodyStyle.copy(color = TextSecondary))
         }
     }
-}
-
-/** A small text action that sits in the text, aligned to the left. */
-@Composable
-private fun ActionButtonInline(text: String, onClick: () -> Unit) {
-    androidx.compose.material3.TextButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 0.dp),
-        modifier = Modifier.padding(top = Space.sm).heightIn(min = Size.touchTarget),
-    ) { Text(text, style = ButtonStyle, color = TextMuted) }
 }
