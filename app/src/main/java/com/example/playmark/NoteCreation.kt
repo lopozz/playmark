@@ -1,0 +1,86 @@
+package com.example.playmark
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/** How a run ended: whether the notes were saved, and the report (or the reason it failed). */
+data class NotesOutcome(val saved: Boolean, val report: String)
+
+/**
+ * The creation of the notes of one video at a time. It lives as long as the app, not as long as a
+ * screen, so that it goes on when the user switches to another app or locks the phone:
+ * NotesService keeps Android from stopping the app meanwhile. The screens read the state here.
+ */
+class NoteCreation(
+    private val downloads: ModelDownloads,
+    private val scope: CoroutineScope,
+    private val context: Context,
+) {
+    private var job: Job? = null
+
+    var running by mutableStateOf(false)
+        private set
+
+    /** What is happening now, in words. */
+    var progress by mutableStateOf("")
+        private set
+
+    /** How the last run ended, until a screen has shown it (see [outcomeShown]). */
+    var outcome by mutableStateOf<NotesOutcome?>(null)
+        private set
+
+    /** Must be called while the app is on screen: Android refuses to start the service otherwise. */
+    fun start(videoId: String) {
+        if (running) return
+        running = true
+        outcome = null
+        progress = "Getting the transcript…"
+        try {
+            ContextCompat.startForegroundService(context,
+                Intent(context, NotesService::class.java).putExtra("video", videoId))
+        } catch (_: IllegalStateException) {
+            running = false
+            outcome = NotesOutcome(false, "Open Playmark and try again.")
+        }
+    }
+
+    fun outcomeShown() {
+        outcome = null
+    }
+
+    internal fun startInService(videoId: String, onIdle: () -> Unit) {
+        if (job?.isCompleted == false) return
+        running = true
+        job = scope.launch {
+            var saved = false
+            try {
+                val key = Setup(context).readKey()
+                val report = if (key == null) "Connect Gemini and try again." else makeNotes(
+                    context, key, canonicalVideoUrl(videoId), EmbeddingModels.default,
+                    downloads.fileOf(EmbeddingModels.default), NoteLibrary(File(context.filesDir, "library")),
+                    { saved = true },
+) { progress = it }
+                outcome = NotesOutcome(saved, report)
+            } catch (error: CancellationException) {
+                outcome = NotesOutcome(saved, "The creation of the notes was stopped.")
+                throw error
+            } finally {
+                running = false
+                onIdle()
+            }
+        }
+    }
+
+    fun cancel() {
+        job?.cancel()
+    }
+}

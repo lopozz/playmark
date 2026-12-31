@@ -24,7 +24,10 @@ fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settin
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
-    var running by remember { mutableStateOf(false) }
+    // The run lives in the app, not in this screen: it goes on when the app is not on screen.
+    val creation = (context.applicationContext as PlaymarkApp).noteCreation
+    val running = creation.running
+    val outcome = creation.outcome
     var details by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -34,6 +37,18 @@ fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settin
         }
         val savedIds = videos.orEmpty().mapTo(mutableSetOf()) { it.id }
         withContext(Dispatchers.IO) { thumbnails.prune(savedIds) }
+    }
+
+    LaunchedEffect(outcome) {
+        if (outcome == null) return@LaunchedEffect
+        report = outcome.report
+        if (outcome.saved) {
+            videos = withContext(Dispatchers.IO) { library.videos() }
+            // Stay on the home screen: the new video is at the top of the library.
+            status = "Saved in your library."
+            link = ""
+        } else status = outcome.report
+        creation.outcomeShown()
     }
 
     fun removeFromHistory(id: String) {
@@ -66,25 +81,13 @@ fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settin
         return
     }
 
-    fun create(id: String, key: String) {
+    fun create(id: String) {
         history = listOf(id) + history.filterNot { it == id }
         prefs.edit().putString("videoHistory", history.joinToString("\n")).apply()
-        running = true
         report = ""
         details = false
-        status = "Getting the transcript…"
-        scope.launch {
-            var saved = false
-            report = makeNotes(context.applicationContext, key, canonicalVideoUrl(id), model,
-                downloads.fileOf(model), library, { saved = true }) { status = it }
-            if (saved) {
-                videos = withContext(Dispatchers.IO) { library.videos() }
-                // Stay on the home screen: the new video is at the top of the library.
-                status = "Saved in your library."
-                link = ""
-            } else status = report
-            running = false
-        }
+        status = ""
+        creation.start(id)
     }
 
     val id = extractVideoId(link)
@@ -95,19 +98,19 @@ fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settin
         running = running,
         videos = videos,
         alreadySaved = videos?.firstOrNull { it.id == id && it.count > 0 },
-        status = status,
-        report = report,
+        status = if (running) creation.progress else status,
+        report = if (running) "" else report,
         showDetails = details,
-        unfinished = if (apiKey != null && !running && videos != null) history.filterNot { it in savedIds } else emptyList(),
+        unfinished = if (apiKey != null && !running && outcome == null && videos != null) history.filterNot { it in savedIds } else emptyList(),
     )
     val actions = HomeActions(
         onLink = { link = it; status = "" },
         onCreate = {
             if (id == null) status = "Enter a valid YouTube video link."
-            else if (apiKey != null) create(id, apiKey)
+            else if (apiKey != null) create(id)
         },
         onOpenSaved = { selected = it.id },
-        onRecreate = { if (id != null && apiKey != null) create(id, apiKey) },
+        onRecreate = { if (id != null && apiKey != null) create(id) },
         onToggleDetails = { details = !details },
         onCopyReport = { copyToClipboard(context, report) },
         onOpenVideo = { selected = it.id },
@@ -135,7 +138,7 @@ fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settin
         },
         onRetry = { retryId ->
             link = canonicalVideoUrl(retryId)
-            if (apiKey != null) create(retryId, apiKey)
+            if (apiKey != null) create(retryId)
         },
         onSettings = settings,
         loadThumbnail = { videoId -> thumbnails.load(videoId)?.asImageBitmap() },

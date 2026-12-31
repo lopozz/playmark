@@ -9,6 +9,7 @@ import kotlinx.coroutines.MainScope
 
 class PlaymarkApp : Application() {
     val downloads by lazy { ModelDownloads(ModelDownloader(File(filesDir, "models")), MainScope(), this) }
+    val noteCreation by lazy { NoteCreation(downloads, MainScope(), this) }
 }
 
 class DownloadService : Service() {
