@@ -23,8 +23,6 @@ class LlmException(message: String) : Exception(message)
 data class LlmReply(
     val content: String,
     val finishReason: String?,
-    val promptTokens: Int?,
-    val completionTokens: Int?,
 ) {
     /** True when the answer was cut because it reached the length limit: it is probably incomplete. */
     val wasCutOff: Boolean get() = finishReason == "length"
@@ -53,7 +51,7 @@ fun buildRequestJson(settings: LlmSettings, model: String, prompt: String): Stri
     return request.toString()
 }
 
-/** Reads the reply of the server: the text of the answer, why it stopped, and the token counts. */
+/** Reads the reply of the server: the text of the answer and why it stopped. */
 fun parseReply(responseBody: String): LlmReply {
     val root = parseJsonOrNull(responseBody) as? JsonObject
         ?: throw LlmException("The reply of the LLM is not valid JSON.")
@@ -66,13 +64,7 @@ fun parseReply(responseBody: String): LlmReply {
     val content = (message?.get("content") as? JsonPrimitive)?.contentOrNull
         ?: throw LlmException("The reply of the LLM has no text (finish reason: ${finishReason ?: "unknown"}).")
 
-    val usage = root["usage"] as? JsonObject
-    return LlmReply(
-        content = content,
-        finishReason = finishReason,
-        promptTokens = (usage?.get("prompt_tokens") as? JsonPrimitive)?.intOrNull,
-        completionTokens = (usage?.get("completion_tokens") as? JsonPrimitive)?.intOrNull,
-    )
+    return LlmReply(content = content, finishReason = finishReason)
 }
 
 /**

@@ -7,7 +7,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -81,8 +80,6 @@ class GeminiProtocolTest {
 
         assertEquals("""{"ideas": []}""", reply.content)
         assertEquals("stop", reply.finishReason)
-        assertEquals(120, reply.promptTokens)
-        assertEquals(8, reply.completionTokens)
         assertFalse(reply.wasCutOff)
     }
 
@@ -93,7 +90,6 @@ class GeminiProtocolTest {
         val reply = parseReply(body)
 
         assertTrue(reply.wasCutOff)
-        assertNull(reply.promptTokens)
     }
 
     @Test

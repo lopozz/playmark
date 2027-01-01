@@ -8,6 +8,12 @@ import java.io.File
 import kotlinx.coroutines.MainScope
 
 class PlaymarkApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // Data may be waiting since the server was off: try again when the app is opened.
+        DataSharing(this).send()
+    }
+
     val downloads by lazy { ModelDownloads(ModelDownloader(File(filesDir, "models")), MainScope(), this) }
     val noteCreation by lazy { NoteCreation(downloads, MainScope(), this) }
 }

@@ -46,7 +46,7 @@ class PromptsTest {
         val ideasPrompt = fillIdeasPrompt(ideasTemplate, "t", "x")
 
         assertTrue(chaptersPrompt.contains("""{"chapters": [{"title": "<short_title>", "start": <n>}]}"""))
-        assertTrue(ideasPrompt.contains("""{"ideas": [{"title": "<title>", "description": "<one sentence>"}]}"""))
+        assertTrue(ideasPrompt.contains("""{"ideas": [{"title": "<title>", "description": "<one or two sentences>"}]}"""))
     }
 
     @Test

@@ -1,7 +1,16 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Where the debug app sends the shared training data. It is written in local.properties (not in
+// Git) as "playmark.uploadUrl=https://...". Without it, and in release builds, nothing is shared.
+val uploadUrl: String = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}.getProperty("playmark.uploadUrl", "")
 
 android {
     namespace = "com.example.playmark"
@@ -35,7 +44,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "UPLOAD_URL", "\"$uploadUrl\"")
+        }
         release {
+            buildConfigField("String", "UPLOAD_URL", "\"\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -50,6 +63,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     // The C++ part of the app: llama.cpp plus our bridge (see app/src/main/cpp).
@@ -72,6 +86,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.kotlinx.serialization.json)
+    // Sends the shared data in the background, and tries again until it arrives.
+    implementation(libs.androidx.work.runtime.ktx)
     // Finds the captions of a YouTube video. Licensed GPL v3 or later: see the notes in the guide.
     implementation(libs.newpipe.extractor)
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)

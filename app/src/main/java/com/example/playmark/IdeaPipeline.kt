@@ -82,7 +82,7 @@ internal suspend fun generateIdeasFromTranscript(
     val chapterIdeas = coroutineScope {
         val slots = Semaphore(2)
         var lastStart: TimeSource.Monotonic.ValueTimeMark? = null
-        chapters.mapIndexed { index, chapter ->
+        chapters.map { chapter ->
             val prompt = fillIdeasPrompt(templates.ideas, chapter.title, buildChapterText(chapter))
             // Start the next chapter as soon as either slot frees up. Only stagger close starts.
             slots.acquire()
@@ -90,7 +90,7 @@ internal suspend fun generateIdeasFromTranscript(
             lastStart = TimeSource.Monotonic.markNow()
             async(Dispatchers.IO) {
                 try {
-                    val answer = runInterruptible { client.ask(prompt, index, ::parseIdeasAnswer) }
+                    val answer = runInterruptible { client.ask(prompt, ::parseIdeasAnswer) }
                     synchronized(lock) { onProgress(NotesStep.ChapterIdeasDone(++chaptersDone, chapters.size)) }
                     ChapterIdeas(chapter, answer.value, answer.model)
                 } finally {

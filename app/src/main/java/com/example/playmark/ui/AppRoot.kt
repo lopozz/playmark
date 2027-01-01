@@ -19,6 +19,9 @@ fun AppRoot() {
     val downloads = app.downloads
     val setup = remember { Setup(app) }
     val prefs = setup.prefs
+    val sharing = remember { DataSharing(app) }
+    var shareData by remember { mutableStateOf(sharing.enabled) }
+    var shareWifiOnly by remember { mutableStateOf(sharing.wifiOnly) }
     var forceGemini by remember { mutableStateOf(prefs.getBoolean("forceGeminiChapters", false)) }
     var loaded by remember { mutableStateOf(false) }
     var key by remember { mutableStateOf<String?>(null) }
@@ -33,7 +36,6 @@ fun AppRoot() {
     val isDebugBuild = (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     LaunchedEffect(Unit) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            clearDatasetExports(app.cacheDir)
             clearLegacyAnswers(java.io.File(app.filesDir, "llm-answers"))
         }
         key = setup.readKey()
@@ -66,11 +68,21 @@ fun AppRoot() {
                     ideasPromptEdited = promptsVersion >= 0 && prompts.isCustom(PromptKind.IDEAS),
                     showBenchmark = isDebugBuild,
                     forceGemini = forceGemini,
+                    shareData = if (sharing.available) shareData else null,
+                    shareWifiOnly = shareWifiOnly,
                 )
                 val actions = SettingsActions(
                     onBack = { page = if (page == Page.ADVANCED) Page.SETTINGS else Page.MAIN },
                     onAdvanced = { page = Page.ADVANCED },
                     onLicenses = { page = Page.LICENSES },
+                    onToggleShare = {
+                        sharing.setEnabled(!shareData)
+                        shareData = sharing.enabled
+                    },
+                    onToggleShareWifiOnly = {
+                        sharing.setWifiOnly(!shareWifiOnly)
+                        shareWifiOnly = sharing.wifiOnly
+                    },
                     onGemini = { page = Page.KEY },
                     onDisconnectGemini = {
                         prefs.edit().remove("key").apply()

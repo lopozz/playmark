@@ -24,7 +24,6 @@ class LlmClient(
     private val apiKey: String,
     private val settings: LlmSettings = LlmSettings(),
     private val transport: LlmTransport = HttpLlmTransport(),
-    private val onReply: (Int?, String, String, LlmReply) -> Unit = { _, _, _, _ -> },
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
 ) {
     init {
@@ -34,19 +33,19 @@ class LlmClient(
     // Once a fallback model works, we keep using it for the rest of the run.
     @Volatile private var modelIndex = 0
 
-    fun <T> ask(prompt: String, chapterIndex: Int? = null, parse: (String) -> T): LlmResult<T> {
-        val answer = askTheModels(prompt, chapterIndex)
+    fun <T> ask(prompt: String, parse: (String) -> T): LlmResult<T> {
+        val answer = askTheModels(prompt)
         return LlmResult(parse(answer.content), answer.model)
     }
 
     /** Tries the models of the chain, from the current one, until one answers. */
-    private fun askTheModels(prompt: String, chapterIndex: Int?): ModelAnswer {
+    private fun askTheModels(prompt: String): ModelAnswer {
         val failures = mutableListOf<ModelFailure>()
 
         for (index in modelIndex until settings.models.size) {
             val model = settings.models[index]
             try {
-                val content = askOneModel(model, prompt, chapterIndex)
+                val content = askOneModel(model, prompt)
                 synchronized(this) { modelIndex = maxOf(modelIndex, index) }
                 return ModelAnswer(model, content)
             } catch (error: ModelUnavailableException) {
@@ -61,7 +60,7 @@ class LlmClient(
      * Throws ModelUnavailableException when the next model may work, and LlmException
      * when nothing would help (a bad key, a bad request, a cut answer).
      */
-    private fun askOneModel(model: String, prompt: String, chapterIndex: Int?): String {
+    private fun askOneModel(model: String, prompt: String): String {
         val body = buildRequestJson(settings, model, prompt)
         var lastProblem = "no answer"
 
@@ -78,8 +77,6 @@ class LlmClient(
 
             if (result.code == 200) {
                 val reply = parseReply(result.body)
-                // Record the exact model text before validation or display formatting.
-                onReply(chapterIndex, prompt, model, reply)
                 if (reply.wasCutOff) {
                     throw LlmException("The answer of $model was cut off because it reached the length limit.")
                 }

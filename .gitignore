@@ -26,3 +26,6 @@ local.properties
 *.apk
 *.aab
 *.gguf
+
+# The local PocketBase server and its data: never commit
+/server/

@@ -74,33 +74,6 @@ class LlmClientTest {
         assertEquals(listOf(Idea("Kindness", "Be kind.")), result.value)
     }
 
-    @Test
-    fun identicalRequestsAreSentAndRecordedTwiceBeforeParsing() {
-        val raw = """{"ideas":[{"title":"*Kindness.*","description":"  Be kind.  "}]}"""
-        val transport = FakeTransport(ok(raw), ok(raw))
-        val outputs = mutableListOf<String>()
-        val client = LlmClient("key", settings, transport, onReply = { index, prompt, model, reply ->
-            assertEquals(2, index)
-            assertEquals("Ideas?", prompt)
-            assertEquals("A", model)
-            outputs.add(reply.content)
-        })
-        repeat(2) { client.ask("Ideas?", 2, ::parseIdeasAnswer) }
-        assertEquals(2, transport.requests.size)
-        assertEquals(listOf(raw, raw), outputs)
-    }
-
-    @Test
-    fun recordsMalformedModelTextAndActualFallbackModel() {
-        val transport = FakeTransport(busy(), busy(), ok("not json"))
-        val outputs = mutableListOf<String>()
-        val client = LlmClient("key", settings, transport, onReply = { _, _, model, reply ->
-            outputs.add("$model ${reply.content}")
-        }, pause = {})
-        assertThrows(InvalidAnswerException::class.java) { client.ask("Ideas?", 0, ::parseIdeasAnswer) }
-        assertEquals(listOf("B not json"), outputs)
-    }
-
     // ---- retries and fallback ----
 
     @Test

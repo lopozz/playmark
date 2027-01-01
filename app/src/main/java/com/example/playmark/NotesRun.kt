@@ -1,7 +1,6 @@
 package com.example.playmark
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import java.io.File
 import java.util.UUID
 import java.time.LocalDateTime
@@ -51,11 +50,9 @@ suspend fun makeNotes(
             watch.lap("Captions and sentences")
 
             val settings = LlmSettings()
+            val templates = loadPromptTemplates(context)
+            var chapterSource = "gemini"
             val runId = UUID.randomUUID().toString()
-            val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-            val dataset = if (debug && prefs.getBoolean("collectExamples", false)) {
-                ExampleStore(context.noBackupFilesDir)
-            } else null
             val result = prepareReferences(
                 sentences, model.prefixes,
                 generate = { progress ->
@@ -63,14 +60,9 @@ suspend fun makeNotes(
                         progress(NotesStep.FindingChapters)
                         youtubeChapters(markers.ifEmpty { fetchApiMarkers(videoId) }, sentences)
                     }
-                    if (chapters != null) {
-                        dataset?.appendYouTubeChapters(runId, videoId, language, sentences, chapters)
-                    }
-                    val source = if (chapters == null) "gemini" else "youtube"
-                    val client = LlmClient(apiKey, settings, onReply = { index, prompt, modelName, reply ->
-                        dataset?.append(runId, videoId, language, index, prompt, modelName, settings, reply, source)
-                    })
-                    generateIdeasFromTranscript(sentences, client, loadPromptTemplates(context), progress, chapters)
+                    chapterSource = if (chapters == null) "gemini" else "youtube"
+                    val client = LlmClient(apiKey, settings)
+                    generateIdeasFromTranscript(sentences, client, templates, progress, chapters)
                 },
                 load = { LlamaEmbedder(modelFile.path) },
                 onProgress = onProgress,
@@ -89,10 +81,19 @@ suspend fun makeNotes(
             )
             library.save(videoId, title.ifBlank { ideas.chapterIdeas.first().chapter.title }, notes, transcript)
             onSaved()
+            // Sharing is an extra: if it fails, the ideas are saved anyway.
+            runCatching {
+                val sharing = DataSharing(context)
+                if (sharing.enabled) {
+                    sharing.add(runId, uploadPackage(
+                        runId, sharing.userId, videoId, language, chapterSource, templates, ideas,
+                        System.currentTimeMillis(),
+                    ))
+                }
+            }
             watch.lap("Notes: build and write")
 
-            val report = describeNotesRun(result, notes, watch, model)
-            if (dataset?.writeFailed == true) "Some examples could not be saved.\n$report" else report
+            describeNotesRun(result, notes, watch, model)
         } catch (error: CancellationException) {
             throw error
         } catch (error: CaptionsException) {

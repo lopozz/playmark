@@ -1,8 +1,5 @@
 package com.example.playmark.ui
 
-import android.content.Intent
-import android.database.sqlite.SQLiteException
-import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,18 +14,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.example.playmark.ExampleStore
 import com.example.playmark.ModelStatus
-import com.example.playmark.Setup
-import com.example.playmark.clearDatasetExports
-import com.example.playmark.datasetShareIntent
 import com.example.playmark.ui.theme.*
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** What the settings show. It only draws: [AppRoot] holds the state and does the work. */
 data class SettingsState(
@@ -42,6 +30,9 @@ data class SettingsState(
     /** The benchmark is a development tool: only debug builds have it. */
     val showBenchmark: Boolean,
     val forceGemini: Boolean = false,
+    /** Null if this build cannot share data. */
+    val shareData: Boolean? = null,
+    val shareWifiOnly: Boolean = true,
 )
 
 class SettingsActions(
@@ -57,6 +48,8 @@ class SettingsActions(
     val onToggleChapters: () -> Unit = {},
     val onAdvanced: () -> Unit = {},
     val onLicenses: () -> Unit = {},
+    val onToggleShare: () -> Unit = {},
+    val onToggleShareWifiOnly: () -> Unit = {},
 )
 
 /** A page of the settings: the way back, a big title and the groups. */
@@ -159,6 +152,23 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
             }
         }
 
+        if (state.shareData != null) {
+            SettingsGroup("Privacy") {
+                SettingRow(
+                    "Help improve Playmark",
+                    value = if (state.shareData) "On" else "Off",
+                    onClick = actions.onToggleShare,
+                )
+                if (state.shareData) {
+                    SettingRow(
+                        "Wi-Fi only",
+                        value = if (state.shareWifiOnly) "On" else "Off",
+                        onClick = actions.onToggleShareWifiOnly,
+                    )
+                }
+            }
+        }
+
         SettingsGroup("More") {
             SettingRow(
                 "Advanced", if (state.showBenchmark) "Prompts and developer tools" else "Prompts",
@@ -203,7 +213,6 @@ fun AdvancedScreen(state: SettingsState, actions: SettingsActions) {
             SettingsGroup("Development") {
                 SettingRow("Embedding benchmark", "Debug builds only", opens = true, onClick = actions.onBenchmark)
             }
-            DatasetSettings()
         }
     }
 }
@@ -238,78 +247,4 @@ private enum class Confirm(val title: String, val message: String, val action: S
         "It frees the space, but Playmark needs to download it again to create ideas.",
         "Delete",
     ),
-}
-
-@Composable
-private fun DatasetSettings() {
-    val context = LocalContext.current
-    val prefs = remember { Setup(context).prefs }
-    val store = remember { ExampleStore(context.noBackupFilesDir) }
-    var enabled by remember { mutableStateOf(prefs.getBoolean("collectExamples", false)) }
-    var busy by remember { mutableStateOf(false) }
-    var stats by remember { mutableStateOf<ExampleStore.Stats?>(null) }
-    var confirm by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    var error by remember { mutableStateOf("") }
-
-    suspend fun refresh(delete: Boolean = false) {
-        try {
-            stats = withContext(Dispatchers.IO) {
-                if (delete) {
-                    store.delete()
-                    clearDatasetExports(context.cacheDir, all = true)
-                }
-                store.stats()
-            }
-            error = ""
-        } catch (_: SQLiteException) {
-            error = if (delete) "Could not delete the dataset." else "Could not read the dataset."
-        }
-    }
-    LaunchedEffect(Unit) { refresh() }
-
-    SettingsGroup("Dataset") {
-        SettingRow("Collect examples", "Keeps model requests and replies", value = if (enabled) "On" else "Off") {
-            enabled = !enabled
-            prefs.edit().putBoolean("collectExamples", enabled).apply()
-        }
-        stats?.let {
-            SettingRow("Videos", value = it.videos.toString())
-            SettingRow("Ideas", value = it.ideas.toString())
-            SettingRow("Chapters", value = it.chapters.toString())
-            SettingRow("Storage", value = Formatter.formatFileSize(context, it.bytes))
-            if (it.videos > 0) ActionRow("Share dataset", enabled = !busy) {
-            busy = true
-            error = ""
-            scope.launch {
-                try {
-                    val zip = withContext(Dispatchers.IO) { store.export(context.cacheDir) }
-                    context.startActivity(Intent.createChooser(datasetShareIntent(context, zip), "Share dataset"))
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    error = "Could not share the dataset. Please try again."
-                } finally {
-                    busy = false
-                }
-            }
-        }
-        }
-        if ((stats?.videos ?: 0L) > 0 || error.isNotEmpty()) {
-            ActionRow("Delete dataset", color = Bad, enabled = !busy) { confirm = true }
-        }
-    }
-    if (error.isNotEmpty()) StatusLine(error, Bad)
-    if (confirm) ConfirmDeleteDialog(
-        title = "Delete dataset?",
-        message = "All collected examples will be removed. Your saved ideas will stay in the library.",
-        onConfirm = {
-            confirm = false
-            busy = true
-            scope.launch {
-                try { refresh(delete = true) } finally { busy = false }
-            }
-        },
-        onDismiss = { confirm = false },
-    )
 }

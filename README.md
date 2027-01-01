@@ -45,6 +45,19 @@ environment variable, or with `sdk.dir` in a `local.properties` file.
 
 On first launch the app asks you to download the model and to enter your Gemini API key.
 
+## Sharing training data
+
+A debug build can send transcripts, chapters, ideas and prompts to your own server. It does so
+only after **Help improve Playmark** is turned on in Settings, which is off by default, and over
+Wi-Fi only unless you turn **Wi-Fi only** off. Without a server address the option is hidden, and release builds never send anything.
+
+To use it, run [PocketBase](https://pocketbase.io) with the tables and the upload address in
+`backend/`, and add its HTTPS address to `local.properties`:
+
+```
+playmark.uploadUrl=https://your-server/api/upload
+```
+
 ## Tests
 
 ```sh
