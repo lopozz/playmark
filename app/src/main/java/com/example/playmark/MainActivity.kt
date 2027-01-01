@@ -35,6 +35,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        Metrics(this).appOpened()
+    }
+
     // The app was already open: Android hands the new share to it.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

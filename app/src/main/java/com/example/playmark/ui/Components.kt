@@ -1,5 +1,8 @@
 package com.example.playmark.ui
 
+import com.example.playmark.ShareChoiceReceiver
+import android.os.Build
+import android.app.PendingIntent
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -476,12 +479,21 @@ fun ReportBox(text: String) {
 }
 
 /** Opens Android's list of apps, to send the text to the one the user picks. */
-fun shareText(context: Context, title: String, text: String) {
+fun shareText(context: Context, title: String, text: String, statsView: String? = null) {
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
         .putExtra(Intent.EXTRA_SUBJECT, title)
         .putExtra(Intent.EXTRA_TEXT, text)
-    context.startActivity(Intent.createChooser(send, null))
+    // With usage statistics on, Android says which app was picked.
+    val chosen = statsView?.let { view ->
+        // Android adds the chosen app to this intent, so it must be changeable.
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+        PendingIntent.getBroadcast(
+            context, 0, Intent(context, ShareChoiceReceiver::class.java).putExtra("view", view), flags,
+        ).intentSender
+    }
+    context.startActivity(Intent.createChooser(send, null, chosen))
 }
 
 /** Puts the text on the phone's clipboard, so that it can be pasted anywhere. */

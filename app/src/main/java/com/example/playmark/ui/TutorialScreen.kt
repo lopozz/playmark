@@ -11,6 +11,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -39,7 +42,13 @@ private val steps = listOf(
 
 /** How the app is used, in four screens to swipe. It only draws and moves between them. */
 @Composable
-fun TutorialScreen(doneLabel: String, onDone: () -> Unit) {
+fun TutorialScreen(
+    doneLabel: String,
+    /** Whether "Help improve Playmark" is on, or null if the user is not asked here. */
+    share: Boolean? = null,
+    onToggleShare: () -> Unit = {},
+    onDone: () -> Unit,
+) {
     val pager = rememberPagerState { steps.size }
     val scope = rememberCoroutineScope()
     val last = pager.currentPage == steps.lastIndex
@@ -87,6 +96,21 @@ fun TutorialScreen(doneLabel: String, onDone: () -> Unit) {
                             .clip(CircleShape).background(if (i == pager.currentPage) Accent else TextDim),
                     )
                 }
+            }
+        }
+        if (last && share != null) {
+            // Off until the user turns it on.
+            Row(
+                Modifier.fillMaxWidth()
+                    .toggleable(share, role = Role.Switch, onValueChange = { onToggleShare() })
+                    .padding(horizontal = Space.screen, vertical = Space.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = Space.md)) {
+                    Text("Help improve Playmark", style = BodyStyle, color = TextPrimary)
+                    Text("Share how you use the app, and the transcripts and ideas of new videos.", style = SupportingStyle, color = TextMuted)
+                }
+                Switch(share, onCheckedChange = null)
             }
         }
         PrimaryButton(if (last) doneLabel else "Next") {

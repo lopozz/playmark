@@ -21,8 +21,16 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
     val prefs = setup.prefs
     val sharing = remember { DataSharing(app) }
     val feedback = remember { Feedback(app) }
+    val metrics = remember { Metrics(app) }
     var shareData by remember { mutableStateOf(sharing.enabled) }
     var shareWifiOnly by remember { mutableStateOf(sharing.wifiOnly) }
+    // One switch for both: the training data and the usage statistics.
+    val toggleShare = {
+        val value = !shareData
+        sharing.setEnabled(value)
+        metrics.setEnabled(value)
+        shareData = sharing.enabled
+    }
     var loaded by remember { mutableStateOf(false) }
     var key by remember { mutableStateOf<String?>(null) }
     var welcome by remember { mutableStateOf(!prefs.getBoolean("started", false)) }
@@ -94,13 +102,11 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
                     onLicenses = { page = Page.LICENSES },
                     onTutorial = { page = Page.TUTORIAL },
                     onFeedback = { page = Page.FEEDBACK },
-                    onToggleShare = {
-                        sharing.setEnabled(!shareData)
-                        shareData = sharing.enabled
-                    },
+                    onToggleShare = toggleShare,
                     onToggleShareWifiOnly = {
                         sharing.setWifiOnly(!shareWifiOnly)
                         shareWifiOnly = sharing.wifiOnly
+                        metrics.send(now = true)
                     },
                     onGemini = { page = Page.KEY },
                     onDisconnectGemini = {
@@ -148,7 +154,12 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
             page == Page.KEY -> SetupPage("Connect Gemini") { GeminiForm(setup::connect, connect) }
             page == Page.FEEDBACK -> FeedbackScreen({ page = Page.SETTINGS }, feedback::add)
             page == Page.TUTORIAL -> TutorialScreen("Done") { page = Page.SETTINGS }
-            welcome -> TutorialScreen("Get started") {
+            welcome -> TutorialScreen(
+                "Get started",
+                share = if (sharing.available) shareData else null,
+                onToggleShare = toggleShare,
+            ) {
+                metrics.setupStarted()
                 prefs.edit().putBoolean("started", true).apply()
                 welcome = false
             }
@@ -156,7 +167,10 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
             !modelArrived && status != ModelStatus.Ready -> SettingUp(
                 status, onDownload = { autoDownload(true); downloads.start(model) }, settings = settings,
             )
-            else -> NotesScreen(downloads, setup, key!!, settings, sharedText, onSharedTextTaken)
+            else -> {
+                LaunchedEffect(Unit) { metrics.setupFinished() }
+                NotesScreen(downloads, setup, key!!, settings, sharedText, onSharedTextTaken)
+            }
         }
     }
 }

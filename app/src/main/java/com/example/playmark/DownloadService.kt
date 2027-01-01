@@ -13,6 +13,7 @@ class PlaymarkApp : Application() {
         // Data may be waiting since the server was off: try again when the app is opened.
         DataSharing(this).send()
         Feedback(this).send()
+        Metrics(this).appStarted()
         AnswerCache.prune(cacheDir)
     }
 

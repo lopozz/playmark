@@ -35,6 +35,9 @@ class AnswerCache(cacheDir: File, videoId: String) {
         }
     }
 
+    /** True if nothing is kept from an earlier try. */
+    val isEmpty: Boolean get() = directory.list().isNullOrEmpty()
+
     fun clear() {
         directory.deleteRecursively()
     }

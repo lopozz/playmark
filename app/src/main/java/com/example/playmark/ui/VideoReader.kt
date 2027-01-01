@@ -26,9 +26,19 @@ internal fun VideoReader(library: NoteLibrary, video: SavedVideo, close: () -> U
     var fromNote by rememberSaveable { mutableStateOf<String?>(null) }
     // Keeps the open ideas and the scroll position while the transcript is on screen.
     val screens = rememberSaveableStateHolder()
+    // Usage statistics: "view" ties together what was done in one visit, and says nothing of the video.
+    val metrics = remember { Metrics(context.applicationContext) }
+    val view = rememberSaveable { newRecordId() }
+    var viewCounted by rememberSaveable { mutableStateOf(false) }
+    var openedIdeas by rememberSaveable { mutableStateOf(listOf<String>()) }
+    fun track(name: String, vararg details: Pair<String, Any>) = metrics.track(name, mapOf("view" to view, *details))
     LaunchedEffect(video.id) {
         try {
             notes = withContext(Dispatchers.IO) { library.read(video.id) }
+            if (!viewCounted) {
+                viewCounted = true
+                track("video_opened", "ideas" to notes.size)
+            }
         } catch (_: IOException) {
             message = "Could not read the saved ideas."
         }
@@ -92,6 +102,7 @@ internal fun VideoReader(library: NoteLibrary, video: SavedVideo, close: () -> U
     )
     fun openTranscript(note: ReaderNote?) {
         fromNote = note?.fileName
+        track("transcript_opened")
         transcriptOpen = true
     }
     if (transcriptOpen && saved != null) {
@@ -118,8 +129,21 @@ internal fun VideoReader(library: NoteLibrary, video: SavedVideo, close: () -> U
         onBack = ::back,
         onOpenChapter = { chapter = it.folder },
         onWatch = ::watch,
-        onCopy = { copyToClipboard(context, it.markdown, "Idea") },
-        onShare = { shareText(context, it.title, it.markdown) },
+        onCopy = {
+            track("idea_copied")
+            copyToClipboard(context, it.markdown, "Idea")
+        },
+        onShare = {
+            track("idea_shared")
+            shareText(context, it.title, it.markdown, view.takeIf { metrics.enabled })
+        },
+        onIdeaOpened = {
+            // Counted once in a visit, however often it is closed and opened again.
+            if (it.fileName !in openedIdeas) {
+                openedIdeas = openedIdeas + it.fileName
+                track("idea_opened")
+            }
+        },
         onEditNote = { note, title, description ->
             change { withNoteEdited(it, note.folder, note.fileName, title, description) }
         },

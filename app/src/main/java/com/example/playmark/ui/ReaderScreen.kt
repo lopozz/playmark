@@ -55,6 +55,8 @@ class ReaderActions(
     val onOpenTranscript: () -> Unit = {},
     /** Opens the transcript at the quotes of an idea. */
     val onShowInTranscript: (ReaderNote) -> Unit = {},
+    /** The user tapped an idea to see its quotes. */
+    val onIdeaOpened: (ReaderNote) -> Unit = {},
 )
 
 @Composable
@@ -167,6 +169,7 @@ private fun NoteView(note: ReaderNote, actions: ReaderActions, hasTranscript: Bo
                     Modifier.weight(1f)
                         .clickable(role = Role.Button, onClickLabel = if (open) "Hide references" else "Show references") {
                             open = !open
+                            if (open) actions.onIdeaOpened(note)
                         }
                         .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
                         .padding(start = Space.screen, top = Space.md, bottom = Space.md),

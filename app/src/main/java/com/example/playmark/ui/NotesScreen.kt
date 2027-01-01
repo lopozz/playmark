@@ -22,6 +22,8 @@ fun NotesScreen(
     val prefs = setup.prefs
     val model = EmbeddingModels.default
     var link by rememberSaveable { mutableStateOf("") }
+    // The video that arrived with "Share", to tell it from a pasted link.
+    var sharedId by rememberSaveable { mutableStateOf<String?>(null) }
     val library = remember { NoteLibrary(File(context.filesDir, "library")) }
     val thumbnails = remember { ThumbnailStore(File(context.filesDir, "thumbs")) }
     var history by remember {
@@ -63,6 +65,7 @@ fun NotesScreen(
         if (sharedText == null) return@LaunchedEffect
         val shared = extractVideoId(sharedText)
         selected = null
+        sharedId = shared
         link = shared?.let { canonicalVideoUrl(it) }.orEmpty()
         status = if (shared == null) "Share a YouTube video link." else ""
         onSharedTextTaken()
@@ -98,11 +101,11 @@ fun NotesScreen(
         return
     }
 
-    fun create(id: String) {
+    fun create(id: String, source: String = if (id == sharedId) "share" else "paste") {
         history = listOf(id) + history.filterNot { it == id }
         prefs.edit().putString("videoHistory", history.joinToString("\n")).apply()
         status = ""
-        creation.start(id)
+        creation.start(id, source)
     }
 
     val id = extractVideoId(link)
@@ -128,7 +131,7 @@ fun NotesScreen(
             else if (apiKey != null) create(id)
         },
         onOpenSaved = { selected = it.id },
-        onRecreate = { if (id != null && apiKey != null) create(id) },
+        onRecreate = { if (id != null && apiKey != null) create(id, "recreate") },
         onOpenVideo = { selected = it.id },
         onDeleteVideo = { deleted ->
             scope.launch {
@@ -154,7 +157,7 @@ fun NotesScreen(
         },
         onRetry = { retryId ->
             link = canonicalVideoUrl(retryId)
-            if (apiKey != null) create(retryId)
+            if (apiKey != null) create(retryId, "retry")
         },
         onSettings = settings,
         loadThumbnail = { videoId -> thumbnails.load(videoId)?.asImageBitmap() },

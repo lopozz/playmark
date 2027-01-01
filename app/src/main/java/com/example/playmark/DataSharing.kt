@@ -10,11 +10,12 @@ import java.net.URL
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-private const val PREF_SHARE = "shareData"
-private const val PREF_WIFI_ONLY = "shareWifiOnly"
+internal const val PREF_SHARE = "shareData"
+internal const val PREF_WIFI_ONLY = "shareWifiOnly"
 private const val WORK_NAME = "upload"
 
 /**
+ * "Help improve Playmark" covers this and the usage statistics (Metrics.kt).
  * Sharing of the training data, only if the user agreed. Each package waits in a file until the
  * server has received it: the server may be off for days.
  */

@@ -27,6 +27,7 @@ class NoteCreation(
     private val context: Context,
 ) {
     private var job: Job? = null
+    private val metrics = Metrics(context)
 
     var running by mutableStateOf(false)
         private set
@@ -39,7 +40,7 @@ class NoteCreation(
         private set
 
     /** Must be called while the app is on screen: Android refuses to start the service otherwise. */
-    fun start(videoId: String) {
+    fun start(videoId: String, source: String) {
         if (running) return
         running = true
         outcome = null
@@ -52,7 +53,9 @@ class NoteCreation(
         } catch (_: IllegalStateException) {
             running = false
             outcome = NotesOutcome(false, "Open Playmark and try again.")
+            return
         }
+        metrics.runStarted(source)
     }
 
     fun outcomeShown() {
@@ -69,6 +72,8 @@ class NoteCreation(
                 val model = EmbeddingModels.default
                 // The model may still be downloading: the run waits for it.
                 while (downloads.statusOf(model) is ModelStatus.Downloading) delay(500)
+                if (key == null) metrics.track("run_failed", mapOf("reason" to "no_key"))
+                else if (!downloads.isReady(model)) metrics.track("run_failed", mapOf("reason" to "model_not_ready"))
                 val report = if (key == null) "Connect Gemini and try again."
                 else if (!downloads.isReady(model)) "Playmark could not finish setting up. Check your connection and try again."
                 else makeNotes(
@@ -78,9 +83,11 @@ class NoteCreation(
 ) { progress = progress.after(it) }
                 outcome = NotesOutcome(saved, report, videoId)
             } catch (error: CancellationException) {
+                if (!saved) metrics.track("run_cancelled")
                 outcome = NotesOutcome(saved, "The creation of the ideas was stopped.", videoId)
                 throw error
             } finally {
+                metrics.runEnded()
                 running = false
                 onIdle()
             }

@@ -48,11 +48,15 @@ background and asks for your Gemini API key.
 
 ## Sharing training data
 
-A debug build can send transcripts, chapters, ideas and prompts to your own server. It does so
-only after **Help improve Playmark** is turned on in Settings, which is off by default, and over
-Wi-Fi only unless you turn **Wi-Fi only** off. Without a server address the option is hidden, and release builds never send anything.
+A debug build can send data to your own server. It does so only after **Help improve
+Playmark** is turned on, at the end of the tutorial or in Settings; it is off by default. It then
+sends the transcripts, chapters, ideas and prompts of new videos, and records how the app is used,
+such as how long a run took. The usage records do not say which video or which words. Both go
+over Wi-Fi only, unless you turn **Wi-Fi only** off. **Send feedback** in Settings sends what the
+user writes to the same server.
 
-**Send feedback** in Settings sends what the user writes to the same server. To use them, run [PocketBase](https://pocketbase.io) with the tables and the upload address in
+Without a server address these options are hidden, and release builds never send anything. To use
+them, run [PocketBase](https://pocketbase.io) with the tables and the upload addresses in
 `backend/`, and add its HTTPS address to `local.properties`:
 
 ```

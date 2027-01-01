@@ -30,14 +30,25 @@ suspend fun makeNotes(
     onProgress: (NotesStep) -> Unit,
 ): String {
     return withContext(Dispatchers.IO) {
+        val metrics = Metrics(context)
+        val watch = Stopwatch()
+        val startNanos = System.nanoTime()
+        fun seconds() = (System.nanoTime() - startNanos) / 1_000_000_000
+        var duration: Int? = null
+        // The length is rounded, so that it does not point to one video.
+        fun failed(reason: String, message: String): String {
+            metrics.track("run_failed", mapOf(
+                "reason" to reason, "total_seconds" to seconds(), "video_minutes" to duration?.let { (it + 30) / 60 },
+            ))
+            return message
+        }
         try {
-            val videoId = extractVideoId(videoUrl) ?: return@withContext "That is not a YouTube link."
+            val videoId = extractVideoId(videoUrl)
+                ?: return@withContext failed("not_youtube", "That is not a YouTube link.")
 
-            val watch = Stopwatch()
             var language = ""
             var markers = emptyList<VideoMarker>()
             var title = ""
-            var duration: Int? = null
             onProgress(NotesStep.GettingTranscript)
             val captions = fetchCaptionsWithInfo(videoUrl, "en") { name, chapters, tag, seconds ->
                 // A live video has no length yet.
@@ -55,6 +66,7 @@ suspend fun makeNotes(
             var chapterSource = "gemini"
             val runId = newRecordId()
             val cache = AnswerCache(context.cacheDir, videoId)
+            val resumed = !cache.isEmpty
             val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
             val result = prepareReferences(
                 sentences, model.prefixes,
@@ -76,7 +88,7 @@ suspend fun makeNotes(
             val chapterNotes = result.chapters
             val notes = buildNotes(videoId, chapterNotes, ideas.sentences, LocalDateTime.now())
 
-            if (notes.isEmpty()) return@withContext "No ideas were found for this video."
+            if (notes.isEmpty()) return@withContext failed("no_ideas", "No ideas were found for this video.")
             onProgress(NotesStep.Saving)
             val transcript = Transcript(
                 ideas.sentences,
@@ -86,6 +98,17 @@ suspend fun makeNotes(
             library.save(videoId, title.ifBlank { ideas.chapterIdeas.first().chapter.title }, notes, transcript)
             cache.clear()
             onSaved()
+            metrics.track("run_finished", mapOf(
+                "video_minutes" to duration?.let { (it + 30) / 60 },
+                "chapters" to chapterSource,
+                "model" to ideas.chapterIdeas.map { it.model }.distinct().joinToString(","),
+                "resumed" to resumed,
+                // The first two run at the same time, so they do not add up to the total.
+                "ideas_seconds" to result.geminiMillis / 1000,
+                "embedding_seconds" to result.modelTime.millis("Transcript embeddings") / 1000,
+                "matching_seconds" to result.modelTime.millis("Idea embeddings and matching") / 1000,
+                "total_seconds" to seconds(),
+            ))
             // Sharing is an extra: if it fails, the ideas are saved anyway.
             runCatching {
                 val sharing = DataSharing(context)
@@ -102,15 +125,16 @@ suspend fun makeNotes(
         } catch (error: CancellationException) {
             throw error
         } catch (error: CaptionsException) {
-            error.message ?: "No captions."
+            failed("captions", error.message ?: "No captions.")
         } catch (error: LlmException) {
-            error.message ?: "The LLM did not answer."
+            failed("llm", error.message ?: "The LLM did not answer.")
         } catch (_: InvalidAnswerException) {
-            TRY_AGAIN
+            failed("bad_ideas_answer", TRY_AGAIN)
         } catch (_: InvalidChaptersException) {
-            TRY_AGAIN
+            failed("bad_chapters_answer", TRY_AGAIN)
         } catch (error: Throwable) {
-            "Failed: ${error.javaClass.simpleName}: ${error.message}"
+            // Only the kind of error: its message could name the video.
+            failed(error.javaClass.simpleName, "Failed: ${error.javaClass.simpleName}: ${error.message}")
         }
     }
 }
