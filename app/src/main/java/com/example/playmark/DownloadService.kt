@@ -12,6 +12,7 @@ class PlaymarkApp : Application() {
         super.onCreate()
         // Data may be waiting since the server was off: try again when the app is opened.
         DataSharing(this).send()
+        Feedback(this).send()
         AnswerCache.prune(cacheDir)
     }
 

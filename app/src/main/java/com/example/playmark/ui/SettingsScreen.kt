@@ -31,6 +31,7 @@ data class SettingsState(
     val showBenchmark: Boolean,
     /** Null if this build cannot share data. */
     val shareData: Boolean? = null,
+    val showFeedback: Boolean = false,
     val shareWifiOnly: Boolean = true,
 )
 
@@ -45,6 +46,7 @@ class SettingsActions(
     val onBenchmark: () -> Unit,
     val onAdvanced: () -> Unit = {},
     val onLicenses: () -> Unit = {},
+    val onFeedback: () -> Unit = {},
     val onTutorial: () -> Unit = {},
     val onToggleShare: () -> Unit = {},
     val onToggleShareWifiOnly: () -> Unit = {},
@@ -52,8 +54,8 @@ class SettingsActions(
 
 /** A page of the settings: the way back, a big title and the groups. */
 @Composable
-private fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = Space.xl)) {
+internal fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(bottom = Space.xl)) {
         BackBar("Back", onBack)
         Text(title, style = ScreenHeadingStyle, color = TextPrimary,
             modifier = Modifier.padding(horizontal = Space.screen, vertical = Space.base))
@@ -162,6 +164,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
         }
 
         SettingsGroup("More") {
+            if (state.showFeedback) SettingRow("Send feedback", opens = true, onClick = actions.onFeedback)
             SettingRow(
                 "Advanced", if (state.showBenchmark) "Prompts and developer tools" else "Prompts",
                 opens = true, onClick = actions.onAdvanced,

@@ -14,7 +14,7 @@ fun uploadPackage(
     result: IdeasResult,
     createdAtMillis: Long,
 ): String = buildJsonObject {
-    put("run_id", runId)
+    put("id", runId)
     put("user_id", userId)
     put("video_id", videoId)
     put("title", title)

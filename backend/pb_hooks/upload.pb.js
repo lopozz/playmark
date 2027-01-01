@@ -2,7 +2,7 @@
 // POST /api/upload: one run of the app, with its video, chapters and ideas. It is all stored, or
 // nothing is. Nothing can be read through it. The format of the package:
 //
-// { "run_id": "...", "user_id": "...", "video_id": "...", "language": "en", "model": "...",
+// { "id": "...", "user_id": "...", "video_id": "...", "language": "en", "model": "...",
 //   "title": "..." (optional),
 //   "chapter_source": "gemini" | "youtube", "chapters_prompt": "...", "ideas_prompt": "...",
 //   "date": "2027-01-01T10:00:00Z",
@@ -18,7 +18,8 @@ routerAdd("POST", "/api/upload", (e) => {
   const text = (value, max) => typeof value === "string" && value.trim().length > 0 && value.length <= max
   const list = (value, max) => Array.isArray(value) && value.length <= max
 
-  check(text(body.run_id, 36), "run_id")
+  // The phone chooses the id of the run, so that a repeated upload is stored once.
+  check(/^[a-z0-9]{15}$/.test(body.id), "id")
   check(text(body.user_id, 36), "user_id")
   check(/^[A-Za-z0-9_-]{11}$/.test(body.video_id), "video_id")
   check(text(body.model, 100), "model")
@@ -51,7 +52,7 @@ routerAdd("POST", "/api/upload", (e) => {
       return record
     }
     // Sent again because the answer was lost: it is already here.
-    if (find("runs", "run_id = {:id}", { id: body.run_id })) return
+    if (find("runs", "id = {:id}", { id: body.id })) return
 
     const key = {
       video_id: body.video_id,
@@ -67,7 +68,7 @@ routerAdd("POST", "/api/upload", (e) => {
       tx.save(video)
     }
     const run = add("runs", {
-      run_id: body.run_id, video: video.id, user_id: body.user_id, model: body.model,
+      id: body.id, video: video.id, user_id: body.user_id, model: body.model,
       chapter_source: body.chapter_source, chapters_prompt: body.chapters_prompt || "",
       ideas_prompt: body.ideas_prompt, date: new Date(body.date).toISOString(),
     })
@@ -79,5 +80,5 @@ routerAdd("POST", "/api/upload", (e) => {
     })
     stored = true
   })
-  return e.json(200, { received: body.run_id, stored: stored })
+  return e.json(200, { received: body.id, stored: stored })
 }, $apis.bodyLimit(3 * 1024 * 1024))

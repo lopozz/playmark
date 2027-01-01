@@ -81,7 +81,7 @@ class UploadWorker(context: Context, parameters: WorkerParameters) : Worker(cont
         for (file in sharing.waiting()) {
             if (isStopped || !sharing.enabled) return Result.success()
             val code = try {
-                post(file.readBytes())
+                postJson(BuildConfig.UPLOAD_URL, file.readBytes())
             } catch (_: IOException) {
                 return Result.retry()
             }
@@ -97,20 +97,24 @@ class UploadWorker(context: Context, parameters: WorkerParameters) : Worker(cont
         }
         return Result.success()
     }
+}
 
-    private fun post(body: ByteArray): Int {
-        val connection = URL(BuildConfig.UPLOAD_URL).openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 30_000
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.setFixedLengthStreamingMode(body.size)
-            connection.outputStream.use { it.write(body) }
-            return connection.responseCode
-        } finally {
-            connection.disconnect()
-        }
+/** Sends the JSON and returns the HTTP code of the answer. */
+internal fun postJson(url: String, body: ByteArray): Int {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    try {
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 30_000
+        connection.doOutput = true
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.setFixedLengthStreamingMode(body.size)
+        connection.outputStream.use { it.write(body) }
+        return connection.responseCode
+    } finally {
+        connection.disconnect()
     }
 }
+
+/** A new id in the form of a PocketBase record id: 15 characters. */
+fun newRecordId(): String = UUID.randomUUID().toString().replace("-", "").take(15)

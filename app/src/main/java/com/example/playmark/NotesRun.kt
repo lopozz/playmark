@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.util.Log
 import java.io.File
-import java.util.UUID
 import java.time.LocalDateTime
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -54,7 +53,7 @@ suspend fun makeNotes(
             val settings = LlmSettings()
             val templates = loadPromptTemplates(context)
             var chapterSource = "gemini"
-            val runId = UUID.randomUUID().toString()
+            val runId = newRecordId()
             val cache = AnswerCache(context.cacheDir, videoId)
             val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
             val result = prepareReferences(

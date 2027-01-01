@@ -408,6 +408,9 @@ fun ConfigTextField(
     secret: Boolean = false,
     enabled: Boolean = true,
     multiline: Boolean = false,
+    /** The height of a field of more lines, and whether it holds data such as a prompt. */
+    lines: Int = 12,
+    data: Boolean = multiline,
     clearLabel: String? = null,
 ) {
     OutlinedTextField(
@@ -420,10 +423,10 @@ fun ConfigTextField(
         } else null,
         placeholder = { Text(label, style = BodyStyle, color = TextMuted) },
         singleLine = !multiline,
-        minLines = if (multiline) 12 else 1,
+        minLines = if (multiline) lines else 1,
         enabled = enabled,
         shape = RoundedCornerShape(Corner.medium),
-        textStyle = (if (multiline) MetadataStyle.copy(fontSize = 13.sp, lineHeight = 20.sp) else BodyStyle)
+        textStyle = (if (data) MetadataStyle.copy(fontSize = 13.sp, lineHeight = 20.sp) else BodyStyle)
             .copy(color = TextPrimary),
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = Surface, unfocusedContainerColor = Surface, disabledContainerColor = Surface,

@@ -52,7 +52,7 @@ A debug build can send transcripts, chapters, ideas and prompts to your own serv
 only after **Help improve Playmark** is turned on in Settings, which is off by default, and over
 Wi-Fi only unless you turn **Wi-Fi only** off. Without a server address the option is hidden, and release builds never send anything.
 
-To use it, run [PocketBase](https://pocketbase.io) with the tables and the upload address in
+**Send feedback** in Settings sends what the user writes to the same server. To use them, run [PocketBase](https://pocketbase.io) with the tables and the upload address in
 `backend/`, and add its HTTPS address to `local.properties`:
 
 ```

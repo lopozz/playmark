@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.example.playmark.*
 import com.example.playmark.ui.theme.Background
 
-private enum class Page { MAIN, SETTINGS, KEY, ADVANCED, LICENSES, TUTORIAL, BENCHMARK, CHAPTERS_PROMPT, IDEAS_PROMPT }
+private enum class Page { MAIN, SETTINGS, KEY, ADVANCED, LICENSES, TUTORIAL, FEEDBACK, BENCHMARK, CHAPTERS_PROMPT, IDEAS_PROMPT }
 
 @Composable
 fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
@@ -20,6 +20,7 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
     val setup = remember { Setup(app) }
     val prefs = setup.prefs
     val sharing = remember { DataSharing(app) }
+    val feedback = remember { Feedback(app) }
     var shareData by remember { mutableStateOf(sharing.enabled) }
     var shareWifiOnly by remember { mutableStateOf(sharing.wifiOnly) }
     var loaded by remember { mutableStateOf(false) }
@@ -85,12 +86,14 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
                     showBenchmark = isDebugBuild,
                     shareData = if (sharing.available) shareData else null,
                     shareWifiOnly = shareWifiOnly,
+                    showFeedback = feedback.available,
                 )
                 val actions = SettingsActions(
                     onBack = { page = if (page == Page.ADVANCED) Page.SETTINGS else Page.MAIN },
                     onAdvanced = { page = Page.ADVANCED },
                     onLicenses = { page = Page.LICENSES },
                     onTutorial = { page = Page.TUTORIAL },
+                    onFeedback = { page = Page.FEEDBACK },
                     onToggleShare = {
                         sharing.setEnabled(!shareData)
                         shareData = sharing.enabled
@@ -143,6 +146,7 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
                 )
             }
             page == Page.KEY -> SetupPage("Connect Gemini") { GeminiForm(setup::connect, connect) }
+            page == Page.FEEDBACK -> FeedbackScreen({ page = Page.SETTINGS }, feedback::add)
             page == Page.TUTORIAL -> TutorialScreen("Done") { page = Page.SETTINGS }
             welcome -> TutorialScreen("Get started") {
                 prefs.edit().putBoolean("started", true).apply()
