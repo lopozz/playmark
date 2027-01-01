@@ -1,6 +1,8 @@
 package com.example.playmark
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.util.Log
 import java.io.File
 import java.util.UUID
 import java.time.LocalDateTime
@@ -8,6 +10,8 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private const val TRY_AGAIN = "Couldn't create the ideas. Tap Create ideas to continue where it stopped."
 
 /**
  * Generate fresh chapters and ideas when needed, then match references and build notes.
@@ -51,6 +55,8 @@ suspend fun makeNotes(
             val templates = loadPromptTemplates(context)
             var chapterSource = "gemini"
             val runId = UUID.randomUUID().toString()
+            val cache = AnswerCache(context.cacheDir, videoId)
+            val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
             val result = prepareReferences(
                 sentences, model.prefixes,
                 generate = { progress ->
@@ -58,7 +64,9 @@ suspend fun makeNotes(
                     progress(NotesStep.FindingChapters)
                     val chapters = youtubeChapters(markers.ifEmpty { fetchApiMarkers(videoId) }, sentences)
                     chapterSource = if (chapters == null) "gemini" else "youtube"
-                    val client = LlmClient(apiKey, settings)
+                    val client = LlmClient(apiKey, settings, cache = cache, onBadAnswer = { model, content ->
+                        if (debug) Log.w("Playmark", "Unreadable answer of $model: $content")
+                    })
                     generateIdeasFromTranscript(sentences, client, templates, progress, chapters)
                 },
                 load = { LlamaEmbedder(modelFile.path) },
@@ -77,6 +85,7 @@ suspend fun makeNotes(
                 duration,
             )
             library.save(videoId, title.ifBlank { ideas.chapterIdeas.first().chapter.title }, notes, transcript)
+            cache.clear()
             onSaved()
             // Sharing is an extra: if it fails, the ideas are saved anyway.
             runCatching {
@@ -97,10 +106,10 @@ suspend fun makeNotes(
             error.message ?: "No captions."
         } catch (error: LlmException) {
             error.message ?: "The LLM did not answer."
-        } catch (error: InvalidAnswerException) {
-            "The LLM answered, but not in a usable way: ${error.message}"
-        } catch (error: InvalidChaptersException) {
-            "The chapters are not usable: ${error.message}"
+        } catch (_: InvalidAnswerException) {
+            TRY_AGAIN
+        } catch (_: InvalidChaptersException) {
+            TRY_AGAIN
         } catch (error: Throwable) {
             "Failed: ${error.javaClass.simpleName}: ${error.message}"
         }

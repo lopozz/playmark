@@ -24,6 +24,10 @@ class LlmClient(
     private val apiKey: String,
     private val settings: LlmSettings = LlmSettings(),
     private val transport: LlmTransport = HttpLlmTransport(),
+    /** Readable answers of an earlier try: they are not asked again. */
+    private val cache: AnswerCache? = null,
+    /** Told each answer that could not be understood, with the model that gave it. */
+    private val onBadAnswer: (String, String) -> Unit = { _, _ -> },
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
 ) {
     init {
@@ -33,20 +37,44 @@ class LlmClient(
     // Once a fallback model works, we keep using it for the rest of the run.
     @Volatile private var modelIndex = 0
 
+    /**
+     * Asks and reads the answer with `parse`. A model now and then writes an answer that cannot be
+     * understood: it is asked again, and the third time the next model is asked.
+     */
     fun <T> ask(prompt: String, parse: (String) -> T): LlmResult<T> {
-        val answer = askTheModels(prompt)
-        return LlmResult(parse(answer.content), answer.model)
+        cache?.get(prompt)?.let { cached ->
+            runCatching { return LlmResult(parse(cached.content), cached.model) }
+        }
+
+        var first = modelIndex
+        var attempt = 1
+        while (true) {
+            // The third try is only for this request: it does not change the model of the others.
+            val answer = askTheModels(prompt, first, keep = attempt < ANSWER_ATTEMPTS)
+            try {
+                val value = parse(answer.content)
+                cache?.put(prompt, answer.model, answer.content)
+                return LlmResult(value, answer.model)
+            } catch (error: Exception) {
+                if (error !is InvalidAnswerException && error !is InvalidChaptersException) throw error
+                onBadAnswer(answer.model, answer.content)
+                if (attempt == ANSWER_ATTEMPTS) throw error
+                attempt++
+                val used = settings.models.indexOf(answer.model)
+                first = if (attempt == ANSWER_ATTEMPTS) minOf(used + 1, settings.models.lastIndex) else used
+            }
+        }
     }
 
     /** Tries the models of the chain, from the current one, until one answers. */
-    private fun askTheModels(prompt: String): ModelAnswer {
+    private fun askTheModels(prompt: String, first: Int, keep: Boolean): ModelAnswer {
         val failures = mutableListOf<ModelFailure>()
 
-        for (index in modelIndex until settings.models.size) {
+        for (index in first until settings.models.size) {
             val model = settings.models[index]
             try {
                 val content = askOneModel(model, prompt)
-                synchronized(this) { modelIndex = maxOf(modelIndex, index) }
+                if (keep) synchronized(this) { modelIndex = maxOf(modelIndex, index) }
                 return ModelAnswer(model, content)
             } catch (error: ModelUnavailableException) {
                 failures.add(ModelFailure(model, error.message ?: "unavailable"))
@@ -95,6 +123,7 @@ class LlmClient(
     }
 
     private companion object {
+        const val ANSWER_ATTEMPTS = 3
         const val MAX_ATTEMPTS = 2 // the first try and one retry
         const val RETRY_PAUSE_MS = 2_000L
     }

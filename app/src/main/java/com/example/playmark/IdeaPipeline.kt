@@ -92,12 +92,15 @@ internal suspend fun generateIdeasFromTranscript(
                 try {
                     val answer = runInterruptible { client.ask(prompt, ::parseIdeasAnswer) }
                     synchronized(lock) { onProgress(NotesStep.ChapterIdeasDone(++chaptersDone, chapters.size)) }
-                    ChapterIdeas(chapter, answer.value, answer.model)
+                    Result.success(ChapterIdeas(chapter, answer.value, answer.model))
+                } catch (error: InvalidAnswerException) {
+                    // The other chapters go on: their answers are kept for the next try.
+                    Result.failure(error)
                 } finally {
                     slots.release()
                 }
             }
-        }.awaitAll()
+        }.awaitAll().map { it.getOrThrow() }
     }
 
     return IdeasResult(sentences, chaptersAnswer.model, chapterIdeas)

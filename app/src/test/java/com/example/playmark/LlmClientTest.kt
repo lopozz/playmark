@@ -74,6 +74,28 @@ class LlmClientTest {
         assertEquals(listOf(Idea("Kindness", "Be kind.")), result.value)
     }
 
+    @Test
+    fun anUnreadableAnswerIsAskedAgainAndThenToTheNextModel() {
+        val good = """{"ideas": [{"title": "T", "description": "D"}]}"""
+        val transport = FakeTransport(ok("{broken"), ok("{broken"), ok(good), ok(good))
+        val client = client(transport)
+
+        val result = client.ask("Ideas?", ::parseIdeasAnswer)
+        client.ask("Other ideas?", ::parseIdeasAnswer)
+
+        assertEquals("B", result.model)
+        // The next request starts again from the first model.
+        assertEquals(listOf("A", "A", "B", "A"), transport.models)
+    }
+
+    @Test
+    fun afterThreeUnreadableAnswersItGivesUp() {
+        val transport = FakeTransport(ok("no"), ok("no"), ok("no"))
+
+        assertThrows(InvalidAnswerException::class.java) { client(transport).ask("Ideas?", ::parseIdeasAnswer) }
+        assertEquals(3, transport.requests.size)
+    }
+
     // ---- retries and fallback ----
 
     @Test

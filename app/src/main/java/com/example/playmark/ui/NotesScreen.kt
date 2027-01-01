@@ -147,6 +147,7 @@ fun NotesScreen(
         },
         onRemoveUnfinished = { removedId ->
             removeFromHistory(removedId)
+            AnswerCache(context.cacheDir, removedId).clear()
             if (id == removedId) {
                 status = ""
             }

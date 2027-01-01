@@ -14,11 +14,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 // Runs the whole first half of the pipeline with fake captions and a fake LLM server.
 class IdeaPipelineTest {
 
+    @get:Rule val folder = TemporaryFolder()
 
     // The real prompt files, so that a change to them is tested too.
     private val templates = PromptTemplates(
@@ -63,6 +66,33 @@ class IdeaPipelineTest {
         progress: MutableList<NotesStep> = mutableListOf(),
         json3: String = captions,
     ) = runBlocking { generateIdeas("https://www.youtube.com/watch?v=x", "en", client, templates, { progress.add(it) }) { _, _ -> json3 } }
+
+    @Test
+    fun theNextTryAsksOnlyForTheChapterThatFailed() {
+        val sent = mutableListOf<String>()
+        val cache = AnswerCache(folder.root, "video")
+        val good = fakeServer(sent)
+        // The second chapter always gets an answer that cannot be read.
+        val broken = LlmTransport { url, key, body, timeout ->
+            val reply = good.post(url, key, body, timeout)
+            if ("chapter title=\\\"Second" in body) {
+                HttpResult(200, """{"choices": [{"message": {"content": "{oops"}, "finish_reason": "stop"}]}""")
+            } else reply
+        }
+        fun client(transport: LlmTransport) =
+            LlmClient("key", LlmSettings(models = listOf("A")), transport, cache = cache) { }
+
+        assertThrows(InvalidAnswerException::class.java) { run(client(broken)) }
+        // The chapters, the first chapter's ideas, and three tries for the second one.
+        assertEquals(5, sent.size)
+        sent.clear()
+
+        val result = run(client(good))
+
+        assertEquals(1, sent.size)
+        assertTrue(sent.single().contains("title=\"Second\""))
+        assertEquals(2, result.chapterIdeas.size)
+    }
 
     @Test
     fun findsTheChaptersAndTheIdeasOfEachChapter() {
