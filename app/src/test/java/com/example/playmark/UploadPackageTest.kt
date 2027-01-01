@@ -12,10 +12,11 @@ class UploadPackageTest {
             ChapterIdeas(chapters[0], listOf(Idea("T", "D")), "m"), ChapterIdeas(chapters[1], emptyList(), "m"),
         ))
         val json = Json.parseToJsonElement(uploadPackage(
-            "run", "user", "ffr7wcQh8os", "en", "youtube", PromptTemplates("cp", "ip"), result, 0,
+            "run", "user", "ffr7wcQh8os", "A talk", "en", "youtube", PromptTemplates("cp", "ip"), result, 0,
         )).jsonObject
 
         assertEquals("m", json.getValue("model").jsonPrimitive.content)
+        assertEquals("A talk", json.getValue("title").jsonPrimitive.content)
         // With YouTube's chapters no chapters prompt was used.
         assertEquals("", json.getValue("chapters_prompt").jsonPrimitive.content)
         assertEquals("1970-01-01T00:00:00Z", json.getValue("date").jsonPrimitive.content)

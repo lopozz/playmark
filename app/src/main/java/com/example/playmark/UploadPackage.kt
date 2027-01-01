@@ -7,6 +7,7 @@ fun uploadPackage(
     runId: String,
     userId: String,
     videoId: String,
+    title: String,
     language: String,
     chapterSource: String,
     templates: PromptTemplates,
@@ -16,6 +17,7 @@ fun uploadPackage(
     put("run_id", runId)
     put("user_id", userId)
     put("video_id", videoId)
+    put("title", title)
     put("language", language)
     // A busy model is replaced by another one: a run can have more than one.
     put("model", result.chapterIdeas.map { it.model }.distinct().joinToString(", "))

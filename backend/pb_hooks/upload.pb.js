@@ -3,6 +3,7 @@
 // nothing is. Nothing can be read through it. The format of the package:
 //
 // { "run_id": "...", "user_id": "...", "video_id": "...", "language": "en", "model": "...",
+//   "title": "..." (optional),
 //   "chapter_source": "gemini" | "youtube", "chapters_prompt": "...", "ideas_prompt": "...",
 //   "date": "2027-01-01T10:00:00Z",
 //   "sentences": [{ "text": "...", "start": "00:00:00.000", "end": "00:00:02.000" }],
@@ -57,8 +58,14 @@ routerAdd("POST", "/api/upload", (e) => {
       language: String(body.language || "").slice(0, 20),
       fingerprint: $security.sha256(JSON.stringify(sentences)),
     }
+    // Only for reading the admin page: a missing or very long title does not refuse the run.
+    const title = String(body.title || "").trim().slice(0, 300)
     const video = find("videos", "video_id = {:video_id} && language = {:language} && fingerprint = {:fingerprint}", key)
-      || add("videos", Object.assign({ sentences: sentences }, key))
+      || add("videos", Object.assign({ sentences: sentences, title: title }, key))
+    if (title && !video.getString("title")) {
+      video.set("title", title)
+      tx.save(video)
+    }
     const run = add("runs", {
       run_id: body.run_id, video: video.id, user_id: body.user_id, model: body.model,
       chapter_source: body.chapter_source, chapters_prompt: body.chapters_prompt || "",

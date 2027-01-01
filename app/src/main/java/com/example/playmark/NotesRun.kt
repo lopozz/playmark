@@ -92,7 +92,7 @@ suspend fun makeNotes(
                 val sharing = DataSharing(context)
                 if (sharing.enabled) {
                     sharing.add(runId, uploadPackage(
-                        runId, sharing.userId, videoId, language, chapterSource, templates, ideas,
+                        runId, sharing.userId, videoId, title, language, chapterSource, templates, ideas,
                         System.currentTimeMillis(),
                     ))
                 }
