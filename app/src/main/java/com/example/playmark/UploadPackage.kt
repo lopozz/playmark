@@ -19,9 +19,8 @@ fun uploadPackage(
     put("video_id", videoId)
     put("title", title)
     put("language", language)
-    // A busy model is replaced by another one: a run can have more than one.
-    put("model", result.chapterIdeas.map { it.model }.distinct().joinToString(", "))
     put("chapter_source", chapterSource)
+    put("chapters_model", if (chapterSource == "gemini") result.chaptersModel else "")
     put("chapters_prompt", if (chapterSource == "gemini") templates.chapters else "")
     put("ideas_prompt", templates.ideas)
     put("date", java.time.Instant.ofEpochMilli(createdAtMillis).toString())
@@ -37,6 +36,7 @@ fun uploadPackage(
             put("title", item.chapter.title)
             put("start", item.chapter.start)
             put("end", item.chapter.end)
+            put("model", item.model)
             putJsonArray("ideas") {
                 for (idea in item.ideas) addJsonObject {
                     put("title", idea.title)

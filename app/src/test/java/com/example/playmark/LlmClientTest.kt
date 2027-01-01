@@ -136,9 +136,10 @@ class LlmClientTest {
 
     @Test
     fun aQuotaErrorMovesOnToTheNextModel() {
-        val transport = FakeTransport(HttpResult(429, "quota"), HttpResult(429, "quota"), ok("from B"))
+        val transport = FakeTransport(HttpResult(429, "quota"), ok("from B"))
 
         assertEquals("B", client(transport).ask("Question") { it }.model)
+        assertTrue(waits.isEmpty())
     }
 
     @Test
@@ -167,13 +168,13 @@ class LlmClientTest {
     }
 
     @Test
-    fun aBadRequestStopsAtOnce() {
-        val transport = FakeTransport(HttpResult(400, """{"error": {"message": "Unknown field."}}"""))
+    fun aRefusedRequestMovesOnToTheNextModelWithoutARetry() {
+        val refused = HttpResult(400, """{"error": {"message": "Unknown field."}}""")
+        val transport = FakeTransport(refused, ok("from B"))
 
-        val error = assertThrows(LlmException::class.java) { client(transport).ask("Question") { it } }
-
-        assertEquals("HTTP 400: Unknown field.", error.message)
-        assertEquals(1, transport.requests.size)
+        assertEquals("B", client(transport).ask("Question") { it }.model)
+        assertEquals(listOf("A", "B"), transport.models)
+        assertTrue(waits.isEmpty())
     }
 
     @Test

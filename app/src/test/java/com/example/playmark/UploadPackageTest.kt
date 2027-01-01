@@ -15,7 +15,9 @@ class UploadPackageTest {
             "run", "user", "ffr7wcQh8os", "A talk", "en", "youtube", PromptTemplates("cp", "ip"), result, 0,
         )).jsonObject
 
-        assertEquals("m", json.getValue("model").jsonPrimitive.content)
+        assertEquals("m", json.getValue("chapters").jsonArray[0].jsonObject.getValue("model").jsonPrimitive.content)
+        // YouTube wrote the chapters, not a model.
+        assertEquals("", json.getValue("chapters_model").jsonPrimitive.content)
         assertEquals("A talk", json.getValue("title").jsonPrimitive.content)
         // With YouTube's chapters no chapters prompt was used.
         assertEquals("", json.getValue("chapters_prompt").jsonPrimitive.content)

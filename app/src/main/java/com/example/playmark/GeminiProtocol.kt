@@ -46,7 +46,9 @@ fun buildRequestJson(settings: LlmSettings, model: String, prompt: String): Stri
             put("type", "json_object")
         }
         // Some models refuse "reasoning_effort", so it is only sent when it is set.
-        settings.reasoningEffort?.let { put("reasoning_effort", it) }
+        settings.reasoningEffort?.let {
+            put("reasoning_effort", if (model in settings.lowEffortModels) "low" else it)
+        }
     }
     return request.toString()
 }
@@ -77,12 +79,15 @@ fun shouldTryNextModel(httpCode: Int): Boolean {
     return httpCode >= 500 || httpCode == 429 || httpCode == 404
 }
 
+/** True if the server refused the API key: no model would work with it. */
+fun isKeyProblem(httpCode: Int, responseBody: String): Boolean =
+    httpCode in listOf(400, 401, 403) && readErrorMessage(responseBody).contains("API key", ignoreCase = true)
+
 /** A short, clear message for an error answer of the server. */
 fun describeHttpError(httpCode: Int, responseBody: String): String {
     val serverMessage = readErrorMessage(responseBody)
 
-    val isKeyProblem = httpCode in listOf(400, 401, 403) && serverMessage.contains("API key", ignoreCase = true)
-    if (isKeyProblem) {
+    if (isKeyProblem(httpCode, responseBody)) {
         return "The API key was rejected. Check it in the settings."
     }
     return if (serverMessage.isBlank()) "HTTP $httpCode" else "HTTP $httpCode: $serverMessage"

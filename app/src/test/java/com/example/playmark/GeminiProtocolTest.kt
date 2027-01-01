@@ -36,6 +36,13 @@ class GeminiProtocolTest {
     }
 
     @Test
+    fun theBestModelsThinkALittleMore() {
+        val request = requestOf(LlmSettings(), "gemini-3.8-flash", "Say hi.")
+
+        assertEquals("low", request["reasoning_effort"]!!.jsonPrimitive.content)
+    }
+
+    @Test
     fun reasoningEffortIsLeftOutWhenItIsNotSet() {
         val request = requestOf(LlmSettings(reasoningEffort = null), "gemini-x", "Say hi.")
 
@@ -61,7 +68,10 @@ class GeminiProtocolTest {
             settings.chatCompletionsUrl,
         )
         assertEquals(
-            listOf("gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"),
+            listOf(
+                "gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash",
+                "gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
+            ),
             settings.models,
         )
         assertEquals(120, settings.timeoutSeconds)

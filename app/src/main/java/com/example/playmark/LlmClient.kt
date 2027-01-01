@@ -112,12 +112,18 @@ class LlmClient(
             }
 
             val problem = describeHttpError(result.code, result.body)
-            // For 400, 401 and the like, another model would fail in the same way.
+            // A model may refuse a setting that the others accept: the next one may work.
+            if (result.code == 400 && !isKeyProblem(result.code, result.body)) {
+                throw ModelUnavailableException(problem)
+            }
+            // For a bad key and the like, another model would fail in the same way.
             if (!shouldTryNextModel(result.code)) throw LlmException(problem)
 
             lastProblem = problem
             // An unknown model (404) will still be unknown a moment later: do not retry it.
             if (result.code == 404) break
+            // A used up quota rarely comes back in two seconds: go on, if there is a next model.
+            if (result.code == 429 && model != settings.models.last()) break
         }
         throw ModelUnavailableException(lastProblem)
     }

@@ -2,7 +2,7 @@
 // POST /api/upload: one run of the app, with its video, chapters and ideas. It is all stored, or
 // nothing is. Nothing can be read through it. The format of the package:
 //
-// { "id": "...", "user_id": "...", "video_id": "...", "language": "en", "model": "...",
+// { "id": "...", "user_id": "...", "video_id": "...", "language": "en",
 //   "title": "..." (optional),
 //   "chapter_source": "gemini" | "youtube", "chapters_prompt": "...", "ideas_prompt": "...",
 //   "date": "2027-01-01T10:00:00Z",
@@ -22,7 +22,6 @@ routerAdd("POST", "/api/upload", (e) => {
   check(/^[a-z0-9]{15}$/.test(body.id), "id")
   check(text(body.user_id, 36), "user_id")
   check(/^[A-Za-z0-9_-]{11}$/.test(body.video_id), "video_id")
-  check(text(body.model, 100), "model")
   check(body.chapter_source === "gemini" || body.chapter_source === "youtube", "chapter_source")
   check(text(body.ideas_prompt, 50000), "ideas_prompt")
   check(!isNaN(Date.parse(body.date)), "date")
@@ -68,12 +67,16 @@ routerAdd("POST", "/api/upload", (e) => {
       tx.save(video)
     }
     const run = add("runs", {
-      id: body.id, video: video.id, user_id: body.user_id, model: body.model,
-      chapter_source: body.chapter_source, chapters_prompt: body.chapters_prompt || "",
+      id: body.id, video: video.id, user_id: body.user_id,
+      chapter_source: body.chapter_source,
+      chapters_model: String(body.chapters_model || "").slice(0, 100), chapters_prompt: body.chapters_prompt || "",
       ideas_prompt: body.ideas_prompt, date: new Date(body.date).toISOString(),
     })
     body.chapters.forEach((c, number) => {
-      const chapter = add("chapters", { run: run.id, number: number, title: c.title, start: c.start, end: c.end })
+      const chapter = add("chapters", {
+        run: run.id, number: number, title: c.title, start: c.start, end: c.end,
+        model: String(c.model || "").slice(0, 100),
+      })
       c.ideas.forEach((i, position) => {
         add("ideas", { chapter: chapter.id, number: position, title: i.title, description: i.description })
       })
