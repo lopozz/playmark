@@ -46,6 +46,7 @@ class ReaderActions(
     val onOpenChapter: (ChapterRow) -> Unit,
     val onWatch: (seconds: Int) -> Unit,
     val onCopy: (ReaderNote) -> Unit,
+    val onShare: (ReaderNote) -> Unit,
     /** An idea with a new title and a new description. */
     val onEditNote: (ReaderNote, title: String, description: String) -> Unit,
     val onDeleteNote: (ReaderNote) -> Unit,
@@ -192,6 +193,7 @@ private fun NoteView(note: ReaderNote, actions: ReaderActions, hasTranscript: Bo
                         first = listOfNotNull(
                             show.takeIf { hasTranscript && quotes.isNotEmpty() },
                             "Copy idea" to { actions.onCopy(note) },
+                            "Share idea" to { actions.onShare(note) },
                         ),
                         onEdit = onEdit,
                         onDelete = onDelete,

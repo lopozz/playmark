@@ -12,7 +12,7 @@ import com.example.playmark.ui.theme.PlaymarkTheme
 
 // Previews of the reader with made-up data.
 
-private val noActions = ReaderActions({}, {}, {}, {}, { _, _, _ -> }, {}, { _, _ -> }, {})
+private val noActions = ReaderActions({}, {}, {}, {}, {}, { _, _, _ -> }, {}, { _, _ -> }, {})
 
 private val chapters = listOf(
     ChapterRow("1_Questioning_the_Source_of_Thought", "Questioning the Source of Thought", 5),

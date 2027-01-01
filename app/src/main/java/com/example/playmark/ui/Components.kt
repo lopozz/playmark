@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Size as ComposeSize
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -489,6 +490,15 @@ fun ReportBox(text: String) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = Space.base, vertical = Space.md),
         )
     }
+}
+
+/** Opens Android's list of apps, to send the text to the one the user picks. */
+fun shareText(context: Context, title: String, text: String) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_SUBJECT, title)
+        .putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, null))
 }
 
 /** Puts the text on the phone's clipboard, so that it can be pasted anywhere. */

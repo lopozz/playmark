@@ -21,7 +21,7 @@ class ReaderSelectionTest {
             NoteBlock.Quote(34, "Words from the transcript"),
         ), "", "folder", "note.md")
         val state = ReaderState("Video", listOf(chapter), chapter, listOf(note), "")
-        val actions = ReaderActions({}, {}, {}, {}, { _, _, _ -> }, {}, { _, _ -> }, {})
+        val actions = ReaderActions({}, {}, {}, {}, {}, { _, _, _ -> }, {}, { _, _ -> }, {})
         compose.setContent { PlaymarkTheme { ReaderScreen(state, actions) } }
     }
 

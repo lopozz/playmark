@@ -13,7 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** How a run ended: whether the notes were saved, and the report (or the reason it failed). */
-data class NotesOutcome(val saved: Boolean, val report: String)
+data class NotesOutcome(val saved: Boolean, val report: String, val videoId: String? = null)
 
 /**
  * The creation of the notes of one video at a time. It lives as long as the app, not as long as a
@@ -68,9 +68,9 @@ class NoteCreation(
                     downloads.fileOf(EmbeddingModels.default), NoteLibrary(File(context.filesDir, "library")),
                     { saved = true },
 ) { progress = progress.after(it) }
-                outcome = NotesOutcome(saved, report)
+                outcome = NotesOutcome(saved, report, videoId)
             } catch (error: CancellationException) {
-                outcome = NotesOutcome(saved, "The creation of the ideas was stopped.")
+                outcome = NotesOutcome(saved, "The creation of the ideas was stopped.", videoId)
                 throw error
             } finally {
                 running = false

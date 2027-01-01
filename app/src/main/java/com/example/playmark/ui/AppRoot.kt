@@ -14,7 +14,7 @@ import com.example.playmark.ui.theme.Background
 private enum class Page { MAIN, SETTINGS, KEY, ADVANCED, LICENSES, BENCHMARK, CHAPTERS_PROMPT, IDEAS_PROMPT }
 
 @Composable
-fun AppRoot() {
+fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
     val app = LocalContext.current.applicationContext as PlaymarkApp
     val downloads = app.downloads
     val setup = remember { Setup(app) }
@@ -40,6 +40,10 @@ fun AppRoot() {
         }
         key = setup.readKey()
         loaded = true
+    }
+    // A shared link is for the home page. During the first setup it waits until that is done.
+    LaunchedEffect(sharedText) {
+        if (sharedText != null) page = Page.MAIN
     }
     BackHandler(page != Page.MAIN) {
         page = when (page) {
@@ -142,7 +146,7 @@ fun AppRoot() {
                     onDownload = { downloads.start(model) }, onPause = { downloads.cancel(model) },
                     verifyKey = setup::connect, connect = connect, settings = settings,
                 )
-            else -> NotesScreen(downloads, setup, key!!, settings)
+            else -> NotesScreen(downloads, setup, key!!, settings, sharedText, onSharedTextTaken)
         }
     }
 }

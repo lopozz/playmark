@@ -9,7 +9,14 @@ import java.io.File
 import kotlinx.coroutines.*
 
 @Composable
-fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settings: () -> Unit) {
+fun NotesScreen(
+    downloads: ModelDownloads,
+    setup: Setup,
+    apiKey: String?,
+    settings: () -> Unit,
+    sharedText: String? = null,
+    onSharedTextTaken: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = setup.prefs
@@ -42,12 +49,23 @@ fun NotesScreen(downloads: ModelDownloads, setup: Setup, apiKey: String?, settin
         if (outcome.saved) {
             videos = withContext(Dispatchers.IO) { library.videos() }
             // Stay on the home screen: the new video is at the top of the library.
-            link = ""
+            // A link shared meanwhile stays in the box.
+            if (extractVideoId(link) == outcome.videoId) link = ""
             // Leave the finished eclipse on screen for a moment.
             delay(2500)
             status = ""
         } else status = outcome.report
         creation.outcomeShown()
+    }
+
+    // Only fills the box: creating the ideas uses the user's Gemini quota, so they press the button.
+    LaunchedEffect(sharedText) {
+        if (sharedText == null) return@LaunchedEffect
+        val shared = extractVideoId(sharedText)
+        selected = null
+        link = shared?.let { canonicalVideoUrl(it) }.orEmpty()
+        status = if (shared == null) "Share a YouTube video link." else ""
+        onSharedTextTaken()
     }
 
     fun removeFromHistory(id: String) {

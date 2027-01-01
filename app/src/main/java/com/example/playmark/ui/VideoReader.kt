@@ -119,6 +119,7 @@ internal fun VideoReader(library: NoteLibrary, video: SavedVideo, close: () -> U
         onOpenChapter = { chapter = it.folder },
         onWatch = ::watch,
         onCopy = { copyToClipboard(context, it.markdown, "Idea") },
+        onShare = { shareText(context, it.title, it.markdown) },
         onEditNote = { note, title, description ->
             change { withNoteEdited(it, note.folder, note.fileName, title, description) }
         },
