@@ -22,25 +22,15 @@ private fun PreviewPage(content: @Composable () -> Unit) {
 
 private val noKeyCheck: suspend (String) -> String? = { null }
 
-@Preview(name = "1 Welcome", showBackground = true, widthDp = 400, heightDp = 800)
-@Composable
-fun WelcomePreview() = PreviewPage { Welcome(onStart = {}, settings = {}) }
-
-@Preview(name = "2 Model not downloaded", showBackground = true, widthDp = 400, heightDp = 800)
-@Composable
-fun OnboardingDownloadPreview() = PreviewPage {
-    Onboarding(ModelStatus.NotDownloaded(0), false, {}, {}, noKeyCheck, {}, {})
-}
-
-@Preview(name = "3 Model downloading", showBackground = true, widthDp = 400, heightDp = 800)
-@Composable
-fun OnboardingDownloadingPreview() = PreviewPage {
-    val progress = DownloadProgress(DownloadPhase.DOWNLOADING, 84_000_000, 176_000_000, secondsRemaining = 95)
-    Onboarding(ModelStatus.Downloading(progress), false, {}, {}, noKeyCheck, {}, {})
-}
-
-@Preview(name = "4 Connect Gemini", showBackground = true, widthDp = 400, heightDp = 800)
+@Preview(name = "Connect Gemini", showBackground = true, widthDp = 400, heightDp = 800)
 @Composable
 fun OnboardingKeyPreview() = PreviewPage {
-    Onboarding(ModelStatus.Ready, false, {}, {}, noKeyCheck, {}, {})
+    Onboarding(noKeyCheck, {}, {})
+}
+
+@Preview(name = "Setting things up", showBackground = true, widthDp = 400, heightDp = 800)
+@Composable
+fun SettingUpPreview() = PreviewPage {
+    val progress = DownloadProgress(DownloadPhase.DOWNLOADING, 84_000_000, 176_000_000, secondsRemaining = 95)
+    SettingUp(ModelStatus.Downloading(progress), {}, {})
 }

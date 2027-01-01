@@ -450,26 +450,6 @@ fun ProgressBar(fraction: Float) {
     )
 }
 
-/** The steps of a flow, as thin segments: the ones done in sand, the others grey. */
-@Composable
-fun StepProgress(step: Int, total: Int) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = Space.screen)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            for (i in 1..total) {
-                Box(
-                    Modifier.weight(1f).height(2.dp)
-                        .background(if (i <= step) Accent else Border),
-                )
-            }
-        }
-        Text(
-            "%02d / %02d".format(step, total),
-            style = MetadataStyle, color = TextMuted,
-            modifier = Modifier.padding(top = Space.sm),
-        )
-    }
-}
-
 /** A thin line between two parts of a screen. */
 @Composable
 fun Divider() {

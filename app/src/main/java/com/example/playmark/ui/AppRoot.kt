@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.example.playmark.*
 import com.example.playmark.ui.theme.Background
 
-private enum class Page { MAIN, SETTINGS, KEY, ADVANCED, LICENSES, BENCHMARK, CHAPTERS_PROMPT, IDEAS_PROMPT }
+private enum class Page { MAIN, SETTINGS, KEY, ADVANCED, LICENSES, TUTORIAL, BENCHMARK, CHAPTERS_PROMPT, IDEAS_PROMPT }
 
 @Composable
 fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
@@ -22,13 +22,20 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
     val sharing = remember { DataSharing(app) }
     var shareData by remember { mutableStateOf(sharing.enabled) }
     var shareWifiOnly by remember { mutableStateOf(sharing.wifiOnly) }
-    var forceGemini by remember { mutableStateOf(prefs.getBoolean("forceGeminiChapters", false)) }
     var loaded by remember { mutableStateOf(false) }
     var key by remember { mutableStateOf<String?>(null) }
     var welcome by remember { mutableStateOf(!prefs.getBoolean("started", false)) }
     var page by rememberSaveable { mutableStateOf(Page.MAIN) }
     val model = EmbeddingModels.default
     val status = downloads.statusOf(model)
+    // Once the model has arrived, the app never waits for it on a page again: a run waits if needed.
+    var modelArrived by remember { mutableStateOf(prefs.getBoolean("modelArrived", false)) }
+    LaunchedEffect(status) {
+        if (status == ModelStatus.Ready && !modelArrived) {
+            prefs.edit().putBoolean("modelArrived", true).apply()
+            modelArrived = true
+        }
+    }
     val prompts = remember { PromptStore(app) }
     // Goes up each time a prompt is saved or restored, so that the screens read it again.
     var promptsVersion by remember { mutableIntStateOf(0) }
@@ -44,6 +51,11 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
     // A shared link is for the home page. During the first setup it waits until that is done.
     LaunchedEffect(sharedText) {
         if (sharedText != null) page = Page.MAIN
+    }
+    fun autoDownload(allowed: Boolean) = prefs.edit().putBoolean("noAutoDownload", !allowed).apply()
+    // The model downloads by itself, on any network, but not after the user stopped or deleted it.
+    LaunchedEffect(Unit) {
+        if (!prefs.getBoolean("noAutoDownload", false)) downloads.start(model)
     }
     BackHandler(page != Page.MAIN) {
         page = when (page) {
@@ -71,7 +83,6 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
                     chaptersPromptEdited = promptsVersion >= 0 && prompts.isCustom(PromptKind.CHAPTERS),
                     ideasPromptEdited = promptsVersion >= 0 && prompts.isCustom(PromptKind.IDEAS),
                     showBenchmark = isDebugBuild,
-                    forceGemini = forceGemini,
                     shareData = if (sharing.available) shareData else null,
                     shareWifiOnly = shareWifiOnly,
                 )
@@ -79,6 +90,7 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
                     onBack = { page = if (page == Page.ADVANCED) Page.SETTINGS else Page.MAIN },
                     onAdvanced = { page = Page.ADVANCED },
                     onLicenses = { page = Page.LICENSES },
+                    onTutorial = { page = Page.TUTORIAL },
                     onToggleShare = {
                         sharing.setEnabled(!shareData)
                         shareData = sharing.enabled
@@ -93,16 +105,11 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
                         key = null
                         page = Page.MAIN
                     },
-                    onDownloadModel = { downloads.start(model) },
-                    onCancelDownload = { downloads.cancel(model) },
-                    onDeleteModel = { downloads.delete(model) },
+                    onDownloadModel = { autoDownload(true); downloads.start(model) },
+                    onCancelDownload = { autoDownload(false); downloads.cancel(model) },
                     onChaptersPrompt = { page = Page.CHAPTERS_PROMPT },
                     onIdeasPrompt = { page = Page.IDEAS_PROMPT },
                     onBenchmark = { page = Page.BENCHMARK },
-                    onToggleChapters = {
-                        forceGemini = !forceGemini
-                        prefs.edit().putBoolean("forceGeminiChapters", forceGemini).apply()
-                    },
                 )
                 if (page == Page.SETTINGS) SettingsScreen(state, actions) else AdvancedScreen(state, actions)
             }
@@ -136,16 +143,15 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
                 )
             }
             page == Page.KEY -> SetupPage("Connect Gemini") { GeminiForm(setup::connect, connect) }
-            welcome -> Welcome(onStart = {
+            page == Page.TUTORIAL -> TutorialScreen("Done") { page = Page.SETTINGS }
+            welcome -> TutorialScreen("Get started") {
                 prefs.edit().putBoolean("started", true).apply()
                 welcome = false
-            }, settings)
-            status != ModelStatus.Ready || key == null ->
-                Onboarding(
-                    status, key != null,
-                    onDownload = { downloads.start(model) }, onPause = { downloads.cancel(model) },
-                    verifyKey = setup::connect, connect = connect, settings = settings,
-                )
+            }
+            key == null -> Onboarding(verifyKey = setup::connect, connect = connect, settings = settings)
+            !modelArrived && status != ModelStatus.Ready -> SettingUp(
+                status, onDownload = { autoDownload(true); downloads.start(model) }, settings = settings,
+            )
             else -> NotesScreen(downloads, setup, key!!, settings, sharedText, onSharedTextTaken)
         }
     }

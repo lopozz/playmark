@@ -19,18 +19,16 @@ import com.example.playmark.ui.theme.*
 import kotlinx.coroutines.launch
 
 /**
- * The frame of the setup screens: the name at the top, the steps (if this is a step), a big title,
- * and then the content. It scrolls, so that it still works on a small phone or with large text.
+ * The frame of the setup screens: the name at the top, a big title, and then the content. It scrolls, so that it still works on a small phone or with large text.
  */
 @Composable
-internal fun SetupPage(title: String, step: Int? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun SetupPage(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState())
             .padding(vertical = Space.lg),
     ) {
         Wordmark(Modifier.padding(horizontal = Space.screen))
         Spacer(Modifier.height(Space.lg))
-        if (step != null) StepProgress(step, 3)
         Spacer(Modifier.height(Space.xl))
         Text(title, style = ScreenHeadingStyle, color = TextPrimary,
             modifier = Modifier.padding(horizontal = Space.screen, vertical = Space.base))
@@ -56,48 +54,27 @@ internal fun EclipseMark(modifier: Modifier = Modifier) {
     }
 }
 
+/** The only thing a new user has to set up: the model downloads by itself, without being shown. */
 @Composable
-internal fun Welcome(onStart: () -> Unit, settings: () -> Unit) {
-    SetupPage("Turn videos into lasting knowledge.", step = 1) {
-        EclipseMark(Modifier.padding(horizontal = Space.screen, vertical = Space.base))
-        Body("Playmark organizes a video into chapters and saves each key idea as Markdown.")
-        Body("Every quote links back to the moment it appears in the video.")
-        Spacer(Modifier.height(Space.base))
-        OutlinedAccentButton("Get started  →", onClick = onStart)
+internal fun Onboarding(verifyKey: suspend (String) -> String?, connect: (String) -> Unit, settings: () -> Unit) {
+    SetupPage("Connect Gemini") {
+        GeminiForm(verifyKey, connect)
         ActionButton("Settings", color = TextMuted, onClick = settings)
     }
 }
 
+/** Shown after the first setup only if the model has not finished downloading yet. */
 @Composable
-internal fun Onboarding(status: ModelStatus, connected: Boolean,
-                        onDownload: () -> Unit, onPause: () -> Unit,
-                        verifyKey: suspend (String) -> String?, connect: (String) -> Unit, settings: () -> Unit) {
-    val model = EmbeddingModels.default
-    val needsDownload = status is ModelStatus.NotDownloaded || status is ModelStatus.Failed
-    val title = when {
-        needsDownload -> "Set up local processing"
-        connected -> "Finishing setup"
-        else -> "Connect Gemini"
-    }
-    SetupPage(title, step = if (needsDownload) 2 else 3) {
-        if (needsDownload) {
-            Body("Download a 176 MB model once. Playmark uses it on your phone to match ideas to quotes.")
-            if (status is ModelStatus.Failed) StatusLine(status.message, Bad)
-            val partial = when (status) {
-                is ModelStatus.NotDownloaded -> status.partialBytes
-                is ModelStatus.Failed -> status.partialBytes
-                else -> 0L
-            }
-            PrimaryButton(if (partial > 0) "Resume download" else "Download model", onClick = onDownload)
+internal fun SettingUp(status: ModelStatus, onDownload: () -> Unit, settings: () -> Unit) {
+    // In case nothing is downloading, for example because it was stopped from the settings.
+    LaunchedEffect(Unit) { onDownload() }
+    SetupPage("Setting things up") {
+        Body("This happens only once. Playmark opens by itself when it is ready.")
+        if (status is ModelStatus.Failed) {
+            StatusLine("Setup stopped. Check your connection and try again.", Bad)
+            PrimaryButton("Try again", onClick = onDownload)
         } else {
-            SectionLabel("Local model")
-            if (status is ModelStatus.Downloading) {
-                ModelStatusLines(model, status)
-                ActionButton("Pause download", onClick = onPause)
-            } else StatusLine("Ready on this phone", Good)
-            Spacer(Modifier.height(Space.base))
-            if (connected) Body("Gemini is connected. Playmark will open when the model is ready.")
-            else GeminiForm(verifyKey, connect)
+            ProgressBar(if (status is ModelStatus.Downloading) status.progress.fraction.toFloat() else 0f)
         }
         ActionButton("Settings", color = TextMuted, onClick = settings)
     }

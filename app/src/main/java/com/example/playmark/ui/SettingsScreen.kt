@@ -29,7 +29,6 @@ data class SettingsState(
     val ideasPromptEdited: Boolean,
     /** The benchmark is a development tool: only debug builds have it. */
     val showBenchmark: Boolean,
-    val forceGemini: Boolean = false,
     /** Null if this build cannot share data. */
     val shareData: Boolean? = null,
     val shareWifiOnly: Boolean = true,
@@ -41,13 +40,12 @@ class SettingsActions(
     val onDisconnectGemini: () -> Unit,
     val onDownloadModel: () -> Unit,
     val onCancelDownload: () -> Unit,
-    val onDeleteModel: () -> Unit,
     val onChaptersPrompt: () -> Unit,
     val onIdeasPrompt: () -> Unit,
     val onBenchmark: () -> Unit,
-    val onToggleChapters: () -> Unit = {},
     val onAdvanced: () -> Unit = {},
     val onLicenses: () -> Unit = {},
+    val onTutorial: () -> Unit = {},
     val onToggleShare: () -> Unit = {},
     val onToggleShareWifiOnly: () -> Unit = {},
 )
@@ -121,12 +119,6 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                 value = if (state.geminiConnected) "Connected" else "Not connected",
                 opens = true, onClick = actions.onGemini,
             )
-            SettingRow(
-                "Chapters",
-                if (state.forceGemini) "Always written by Gemini" else "Taken from YouTube when it has them",
-                value = if (state.forceGemini) "Gemini" else "YouTube",
-                onClick = actions.onToggleChapters,
-            )
             if (state.geminiConnected) ActionRow("Disconnect Gemini", color = Bad) { confirm = Confirm.DISCONNECT }
         }
 
@@ -142,7 +134,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                 },
             )
             when (status) {
-                ModelStatus.Ready -> ActionRow("Delete model", color = Bad) { confirm = Confirm.DELETE_MODEL }
+                ModelStatus.Ready -> Unit
                 is ModelStatus.Downloading -> ActionRow("Cancel download", onClick = actions.onCancelDownload)
                 is ModelStatus.NotDownloaded -> ActionRow("Download model", onClick = actions.onDownloadModel)
                 is ModelStatus.Failed -> {
@@ -176,6 +168,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
             )
         }
         SettingsGroup("About") {
+            SettingRow("How it works", opens = true, onClick = actions.onTutorial)
             SettingRow("Licenses", opens = true, onClick = actions.onLicenses)
             SettingRow("Version", value = state.version)
         }
@@ -190,7 +183,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
             confirmButton = {
                 TextButton(onClick = {
                     confirm = null
-                    if (what == Confirm.DISCONNECT) actions.onDisconnectGemini() else actions.onDeleteModel()
+                    actions.onDisconnectGemini()
                 }) { Text(what.action, style = ButtonStyle, color = Bad) }
             },
             dismissButton = {
@@ -241,10 +234,5 @@ private enum class Confirm(val title: String, val message: String, val action: S
         "Disconnect Gemini?",
         "Your API key will be removed from this phone. You can add it again later.",
         "Disconnect",
-    ),
-    DELETE_MODEL(
-        "Delete the local model?",
-        "It frees the space, but Playmark needs to download it again to create ideas.",
-        "Delete",
     ),
 }

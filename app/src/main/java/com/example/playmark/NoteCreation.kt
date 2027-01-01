@@ -10,6 +10,7 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** How a run ended: whether the notes were saved, and the report (or the reason it failed). */
@@ -43,6 +44,8 @@ class NoteCreation(
         running = true
         outcome = null
         progress = NotesProgress()
+        // The model normally arrived long ago. If not, this asks for it again.
+        downloads.start(EmbeddingModels.default)
         try {
             ContextCompat.startForegroundService(context,
                 Intent(context, NotesService::class.java).putExtra("video", videoId))
@@ -63,9 +66,14 @@ class NoteCreation(
             var saved = false
             try {
                 val key = Setup(context).readKey()
-                val report = if (key == null) "Connect Gemini and try again." else makeNotes(
-                    context, key, canonicalVideoUrl(videoId), EmbeddingModels.default,
-                    downloads.fileOf(EmbeddingModels.default), NoteLibrary(File(context.filesDir, "library")),
+                val model = EmbeddingModels.default
+                // The model may still be downloading: the run waits for it.
+                while (downloads.statusOf(model) is ModelStatus.Downloading) delay(500)
+                val report = if (key == null) "Connect Gemini and try again."
+                else if (!downloads.isReady(model)) "Playmark could not finish setting up. Check your connection and try again."
+                else makeNotes(
+                    context, key, canonicalVideoUrl(videoId), model,
+                    downloads.fileOf(model), NoteLibrary(File(context.filesDir, "library")),
                     { saved = true },
 ) { progress = progress.after(it) }
                 outcome = NotesOutcome(saved, report, videoId)

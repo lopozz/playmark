@@ -31,8 +31,6 @@ suspend fun makeNotes(
             val videoId = extractVideoId(videoUrl) ?: return@withContext "That is not a YouTube link."
 
             val watch = Stopwatch()
-            val prefs = Setup(context).prefs
-            val forceGemini = prefs.getBoolean("forceGeminiChapters", false)
             var language = ""
             var markers = emptyList<VideoMarker>()
             var title = ""
@@ -56,10 +54,9 @@ suspend fun makeNotes(
             val result = prepareReferences(
                 sentences, model.prefixes,
                 generate = { progress ->
-                    val chapters = if (forceGemini) null else {
-                        progress(NotesStep.FindingChapters)
-                        youtubeChapters(markers.ifEmpty { fetchApiMarkers(videoId) }, sentences)
-                    }
+                    // YouTube's chapters if the video has them, otherwise Gemini writes them.
+                    progress(NotesStep.FindingChapters)
+                    val chapters = youtubeChapters(markers.ifEmpty { fetchApiMarkers(videoId) }, sentences)
                     chapterSource = if (chapters == null) "gemini" else "youtube"
                     val client = LlmClient(apiKey, settings)
                     generateIdeasFromTranscript(sentences, client, templates, progress, chapters)

@@ -43,7 +43,8 @@ If you already cloned without it, run `git submodule update --init`.
 If you build from the command line, point Gradle to your Android SDK with the `ANDROID_HOME`
 environment variable, or with `sdk.dir` in a `local.properties` file.
 
-On first launch the app asks you to download the model and to enter your Gemini API key.
+On first launch the app shows how it works, downloads the model in the
+background and asks for your Gemini API key.
 
 ## Sharing training data
 
