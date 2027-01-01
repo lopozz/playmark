@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'">
+<title>Playmark dashboard</title>
+<link rel="stylesheet" href="dashboard.css">
+<header>
+  <h1>Playmark</h1>
+  <div id="controls" hidden>
+    <label>Period <select id="period">
+      <option value="7">Last 7 days</option>
+      <option value="30" selected>Last 30 days</option>
+      <option value="0">Everything</option>
+    </select></label>
+    <button id="reload">Reload</button>
+    <button id="logout">Log out</button>
+  </div>
+</header>
+<form id="login" hidden>
+  <p>Log in with your PocketBase admin account.</p>
+  <label>Email <input id="email" type="email" required autocomplete="username"></label>
+  <label>Password <input id="password" type="password" required autocomplete="current-password"></label>
+  <button>Log in</button>
+</form>
+<p id="message" role="status"></p>
+<main id="board" hidden></main>
+<div id="tip" hidden></div>
+<script src="dashboard.js"></script>

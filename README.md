@@ -57,7 +57,9 @@ user writes to the same server.
 
 Without a server address these options are hidden, and release builds never send anything. To use
 them, run [PocketBase](https://pocketbase.io) with the tables and the upload addresses in
-`backend/`, and add its HTTPS address to `local.properties`:
+`backend/`, and add its HTTPS address to `local.properties`. Started with
+`--publicDir=backend/pb_public`, it also shows the usage numbers at `/dashboard/`, after
+logging in as the PocketBase superuser. The address in `local.properties`:
 
 ```
 playmark.uploadUrl=https://your-server/api/upload

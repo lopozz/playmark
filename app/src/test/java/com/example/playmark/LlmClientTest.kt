@@ -80,8 +80,8 @@ class LlmClientTest {
         val transport = FakeTransport(ok("{broken"), ok("{broken"), ok(good), ok(good))
         val client = client(transport)
 
-        val result = client.ask("Ideas?", ::parseIdeasAnswer)
-        client.ask("Other ideas?", ::parseIdeasAnswer)
+        val result = client.ask("Ideas?", parse = ::parseIdeasAnswer)
+        client.ask("Other ideas?", parse = ::parseIdeasAnswer)
 
         assertEquals("B", result.model)
         // The next request starts again from the first model.
@@ -92,7 +92,7 @@ class LlmClientTest {
     fun afterThreeUnreadableAnswersItGivesUp() {
         val transport = FakeTransport(ok("no"), ok("no"), ok("no"))
 
-        assertThrows(InvalidAnswerException::class.java) { client(transport).ask("Ideas?", ::parseIdeasAnswer) }
+        assertThrows(InvalidAnswerException::class.java) { client(transport).ask("Ideas?", parse = ::parseIdeasAnswer) }
         assertEquals(3, transport.requests.size)
     }
 
@@ -151,6 +151,17 @@ class LlmClientTest {
         assertEquals("B", result.model)
         assertEquals(listOf("A", "B"), transport.models)
         assertTrue(waits.isEmpty())
+    }
+
+    @Test
+    fun saysWhatEachModelDidWithTheRequest() {
+        val seen = mutableListOf<ModelRequest>()
+        val transport = FakeTransport(HttpResult(429, "quota"), ok("from B"))
+
+        LlmClient("secret-key", settings, transport, onRequest = { seen.add(it) }) {}.ask("Question", "chapters") { it }
+
+        assertEquals(listOf("A skipped http_429", "B answered null"), seen.map { "${it.model} ${it.result} ${it.reason}" })
+        assertTrue(seen.all { it.task == "chapters" && it.characters == 8 })
     }
 
     // ---- errors that stop everything ----

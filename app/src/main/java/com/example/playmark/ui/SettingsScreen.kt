@@ -1,5 +1,9 @@
 package com.example.playmark.ui
 
+import com.example.playmark.MODEL_NAMES
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -32,6 +36,8 @@ data class SettingsState(
     /** Null if this build cannot share data. */
     val shareData: Boolean? = null,
     val showFeedback: Boolean = false,
+    /** The model asked first for chapters and ideas. */
+    val firstModel: String = MODEL_NAMES.keys.first(),
     val shareWifiOnly: Boolean = true,
 )
 
@@ -47,6 +53,7 @@ class SettingsActions(
     val onAdvanced: () -> Unit = {},
     val onLicenses: () -> Unit = {},
     val onFeedback: () -> Unit = {},
+    val onFirstModel: (String) -> Unit = {},
     val onTutorial: () -> Unit = {},
     val onToggleShare: () -> Unit = {},
     val onToggleShareWifiOnly: () -> Unit = {},
@@ -198,7 +205,15 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
 
 @Composable
 fun AdvancedScreen(state: SettingsState, actions: SettingsActions) {
+    var choosing by remember { mutableStateOf(false) }
     SettingsPage("Advanced", actions.onBack) {
+        SettingsGroup("Model") {
+            SettingRow(
+                "First model", "The others follow if it cannot answer",
+                value = MODEL_NAMES[state.firstModel].orEmpty().removePrefix("Gemini "),
+                opens = true, onClick = { choosing = true },
+            )
+        }
         SettingsGroup("Prompts") {
             SettingRow("Chapters", value = if (state.chaptersPromptEdited) "Edited" else "Original",
                 opens = true, onClick = actions.onChaptersPrompt)
@@ -210,6 +225,37 @@ fun AdvancedScreen(state: SettingsState, actions: SettingsActions) {
                 SettingRow("Embedding benchmark", "Debug builds only", opens = true, onClick = actions.onBenchmark)
             }
         }
+    }
+
+    if (choosing) {
+        AlertDialog(
+            onDismissRequest = { choosing = false },
+            containerColor = Surface,
+            title = { Text("First model", style = SubheadingStyle, color = TextPrimary) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    for ((id, name) in MODEL_NAMES) {
+                        val choose = {
+                            choosing = false
+                            actions.onFirstModel(id)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .selectable(id == state.firstModel, role = Role.RadioButton, onClick = choose)
+                                .heightIn(min = Size.touchTarget),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(id == state.firstModel, onClick = null)
+                            Spacer(Modifier.width(Space.md))
+                            Text(name, style = BodyStyle, color = TextPrimary)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { choosing = false }) { Text("Cancel", style = ButtonStyle, color = TextSecondary) }
+            },
+        )
     }
 }
 

@@ -1,0 +1,36 @@
+:root {
+  --surface: #fcfcfb; --card: #ffffff; --ink: #0b0b0b; --soft: #52514e; --faint: #e4e3df;
+  --series: #2a78d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --surface: #1a1a19; --card: #222221; --ink: #ffffff; --soft: #c3c2b7; --faint: #383835; --series: #3987e5; }
+}
+body { margin: 0 auto; max-width: 70rem; padding: 1rem 1.5rem 3rem; background: var(--surface); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+h1 { font-size: 1.25rem; }
+h2 { font-size: 1rem; margin: 0 0 .25rem; }
+[hidden] { display: none !important; }
+input, select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--faint); border-radius: 6px; padding: .35rem .6rem; }
+form { display: grid; gap: .75rem; max-width: 20rem; }
+form input { width: 100%; box-sizing: border-box; }
+main { display: grid; grid-template-columns: repeat(auto-fit, minmax(28rem, 1fr)); gap: 1rem; }
+@media (max-width: 40rem) { main { grid-template-columns: 1fr; } }
+.tiles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; }
+.card { background: var(--card); border: 1px solid var(--faint); border-radius: 10px; padding: 1rem; min-width: 0; overflow-x: auto; }
+.wide { grid-column: 1 / -1; }
+.value { font-size: 2rem; font-weight: 600; }
+.note { color: var(--soft); margin: 0 0 .75rem; }
+svg { display: block; width: 100%; height: auto; }
+svg text { fill: var(--soft); font: 12px system-ui, sans-serif; }
+svg text.number { fill: var(--ink); }
+svg .mark { fill: var(--series); }
+svg .line { stroke: var(--faint); stroke-width: 1; }
+svg .hit { fill: transparent; }
+svg g:hover .mark { opacity: .75; }
+svg circle.mark { stroke: var(--card); stroke-width: 2; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--faint); }
+th { color: var(--soft); font-weight: 500; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+details { margin-top: .5rem; color: var(--soft); }
+#tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--surface); padding: .3rem .55rem; border-radius: 6px; font-size: 12px; max-width: 18rem; }

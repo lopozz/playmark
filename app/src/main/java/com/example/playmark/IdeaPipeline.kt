@@ -69,7 +69,7 @@ internal suspend fun generateIdeasFromTranscript(
     } else {
         onProgress(NotesStep.FindingChapters)
         val prompt = fillChaptersPrompt(templates.chapters, buildTranscriptForChapters(sentences))
-        client.ask(prompt) { answer ->
+        client.ask(prompt, "chapters") { answer ->
             cutIntoChapters(parseChaptersAnswer(answer), sentences)
         }
     }
@@ -90,7 +90,7 @@ internal suspend fun generateIdeasFromTranscript(
             lastStart = TimeSource.Monotonic.markNow()
             async(Dispatchers.IO) {
                 try {
-                    val answer = runInterruptible { client.ask(prompt, ::parseIdeasAnswer) }
+                    val answer = runInterruptible { client.ask(prompt, parse = ::parseIdeasAnswer) }
                     synchronized(lock) { onProgress(NotesStep.ChapterIdeasDone(++chaptersDone, chapters.size)) }
                     Result.success(ChapterIdeas(chapter, answer.value, answer.model))
                 } catch (error: InvalidAnswerException) {

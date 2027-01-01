@@ -22,6 +22,9 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
     val sharing = remember { DataSharing(app) }
     val feedback = remember { Feedback(app) }
     val metrics = remember { Metrics(app) }
+    var firstModel by remember {
+        mutableStateOf(llmSettingsStartingWith(prefs.getString(PREF_FIRST_MODEL, null)).models.first())
+    }
     var shareData by remember { mutableStateOf(sharing.enabled) }
     var shareWifiOnly by remember { mutableStateOf(sharing.wifiOnly) }
     // One switch for both: the training data and the usage statistics.
@@ -95,6 +98,7 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
                     shareData = if (sharing.available) shareData else null,
                     shareWifiOnly = shareWifiOnly,
                     showFeedback = feedback.available,
+                    firstModel = firstModel,
                 )
                 val actions = SettingsActions(
                     onBack = { page = if (page == Page.ADVANCED) Page.SETTINGS else Page.MAIN },
@@ -102,6 +106,10 @@ fun AppRoot(sharedText: String? = null, onSharedTextTaken: () -> Unit = {}) {
                     onLicenses = { page = Page.LICENSES },
                     onTutorial = { page = Page.TUTORIAL },
                     onFeedback = { page = Page.FEEDBACK },
+                    onFirstModel = {
+                        prefs.edit().putString(PREF_FIRST_MODEL, it).apply()
+                        firstModel = it
+                    },
                     onToggleShare = toggleShare,
                     onToggleShareWifiOnly = {
                         sharing.setWifiOnly(!shareWifiOnly)

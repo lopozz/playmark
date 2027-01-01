@@ -36,6 +36,16 @@ class GeminiProtocolTest {
     }
 
     @Test
+    fun theChosenModelIsAskedFirstAndTheOthersFollow() {
+        val models = llmSettingsStartingWith("gemini-3.8-flash").models
+
+        assertEquals(listOf("gemini-3.8-flash", "gemini-helium", "gemini-4-hydrogen"), models.take(3))
+        assertEquals(MODEL_NAMES.keys.toList(), LlmSettings().models)
+        assertEquals(LlmSettings().models.toSet(), models.toSet())
+        assertEquals(LlmSettings(), llmSettingsStartingWith("gone-model"))
+    }
+
+    @Test
     fun theBestModelsThinkALittleMore() {
         val request = requestOf(LlmSettings(), "gemini-3.8-flash", "Say hi.")
 

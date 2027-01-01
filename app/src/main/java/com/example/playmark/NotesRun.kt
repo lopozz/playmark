@@ -61,7 +61,9 @@ suspend fun makeNotes(
             if (sentences.isEmpty()) throw CaptionsException("The captions of this video are empty.")
             watch.lap("Captions and sentences")
 
-            val settings = LlmSettings()
+            val settings = llmSettingsStartingWith(
+                context.getSharedPreferences("setup", Context.MODE_PRIVATE).getString(PREF_FIRST_MODEL, null),
+            )
             val templates = loadPromptTemplates(context)
             var chapterSource = "gemini"
             val runId = newRecordId()
@@ -77,6 +79,11 @@ suspend fun makeNotes(
                     chapterSource = if (chapters == null) "gemini" else "youtube"
                     val client = LlmClient(apiKey, settings, cache = cache, onBadAnswer = { model, content ->
                         if (debug) Log.w("Playmark", "Unreadable answer of $model: $content")
+                    }, onRequest = {
+                        metrics.track("llm_request", mapOf(
+                            "task" to it.task, "model" to it.model, "result" to it.result, "reason" to it.reason,
+                            "seconds" to it.millis / 1000.0, "characters" to it.characters,
+                        ))
                     })
                     generateIdeasFromTranscript(sentences, client, templates, progress, chapters)
                 },
