@@ -154,11 +154,14 @@ function render() {
   }))
   const phones = count(finished, (e) => `${e.device}, ${e.memory_gb} GB`).map(([phone, runs]) => {
     const of = finished.filter((e) => `${e.device}, ${e.memory_gb} GB` === phone).map((e) => e.details)
-    return [phone, runs, median(of.map((d) => d.ideas_seconds)), median(of.map((d) => d.embedding_seconds)),
+    // Runs recorded before the two times were kept apart count in neither, if Gemini wrote the chapters.
+    const split = of.filter((d) => d.chapters === "youtube" || d.chapters_seconds != null)
+    return [phone, runs, median(of.filter((d) => d.chapters === "gemini").map((d) => d.chapters_seconds)),
+      median(split.map((d) => d.ideas_seconds)), median(of.map((d) => d.embedding_seconds)),
       median(of.map((d) => d.matching_seconds)), median(of.map((d) => d.total_seconds))]
   })
-  const phoneCard = card("Time by phone", "Typical (median) seconds of a successful run. Ideas and embedding run at the same time.",
-    phones.length ? table(["Phone", "Runs", "Ideas", "Embedding", "Matching", "Total"], phones) : empty())
+  const phoneCard = card("Time by phone", "Typical (median) seconds of a successful run. Chapters counts only those Gemini wrote. Embedding runs at the same time as both.",
+    phones.length ? table(["Phone", "Runs", "Chapters", "Ideas", "Embedding", "Matching", "Total"], phones) : empty())
   phoneCard.classList.add("wide")
 
   // One request to one model. The time counts only for the ones that were answered.

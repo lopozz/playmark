@@ -110,8 +110,10 @@ suspend fun makeNotes(
                 "chapters" to chapterSource,
                 "model" to ideas.chapterIdeas.map { it.model }.distinct().joinToString(","),
                 "resumed" to resumed,
-                // The first two run at the same time, so they do not add up to the total.
-                "ideas_seconds" to result.geminiMillis / 1000,
+                // Chapters come before ideas. Both run while the embedding does, so the times
+                // do not add up to the total.
+                "chapters_seconds" to ideas.chaptersMillis / 1000,
+                "ideas_seconds" to (result.geminiMillis - ideas.chaptersMillis) / 1000,
                 "embedding_seconds" to result.modelTime.millis("Transcript embeddings") / 1000,
                 "matching_seconds" to result.modelTime.millis("Idea embeddings and matching") / 1000,
                 "total_seconds" to seconds(),

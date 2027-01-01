@@ -25,6 +25,8 @@ class IdeasResult(
     val sentences: List<Sentence>,
     val chaptersModel: String,
     val chapterIdeas: List<ChapterIdeas>,
+    /** The time Gemini took to write the chapters, or 0 for YouTube's. */
+    val chaptersMillis: Long = 0,
 ) {
     val sentenceCount: Int get() = sentences.size
 }
@@ -64,6 +66,7 @@ internal suspend fun generateIdeasFromTranscript(
         throw CaptionsException("The captions of this video are empty.")
     }
 
+    val chaptersStart = TimeSource.Monotonic.markNow()
     val chaptersAnswer = if (youtube != null) {
         LlmResult(youtube, "YouTube")
     } else {
@@ -74,6 +77,7 @@ internal suspend fun generateIdeasFromTranscript(
         }
     }
     val chapters = chaptersAnswer.value
+    val chaptersMillis = if (youtube != null) 0L else chaptersStart.elapsedNow().inWholeMilliseconds
 
     onProgress(NotesStep.ChapterIdeasDone(0, chapters.size))
     val lock = Any()
@@ -103,5 +107,5 @@ internal suspend fun generateIdeasFromTranscript(
         }.awaitAll().map { it.getOrThrow() }
     }
 
-    return IdeasResult(sentences, chaptersAnswer.model, chapterIdeas)
+    return IdeasResult(sentences, chaptersAnswer.model, chapterIdeas, chaptersMillis)
 }
